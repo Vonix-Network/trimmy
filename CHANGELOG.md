@@ -2,6 +2,23 @@
 
 All notable changes to Trimmy are documented here. Versioning follows semver.
 
+## [1.0.0] — 2026-12-23
+
+First public CurseForge release (Forge 1.18.2, server-side only, MIT).
+
+- Clean-room codebase: all NBT/region parsing and claim readers are original Trimmy
+  implementations; no code copied from Chunky, MCA Selector, Flan, Open Parties and
+  Claims, FTB Chunks/ClaimChunk, or any other mod.
+- Inhabited-time trim filter (default `<= 6000` ticks, configurable), scan-only dry-run
+  with `TRIMMY_SCAN`/`TRIMMY_SCAN_TOTAL` output, confirmation flow with
+  `TRIMMY_RESULT`, chunk-aligned square/circle shapes.
+- Claim protection for Flan 1.11.x, Open Parties and Claims, FTB Chunks 1.18.x and
+  ClaimChunk; fail-closed on malformed claim data.
+- Region-level trimming with POI/entity cleanup, `.mcc` deletion, whole-region removal
+  and server region-cache eviction.
+- Verified by 28 unit tests on GitHub Actions and a live Forge 1.18.2 server smoke test
+  (dry-run == real trim counts; out-of-spawn deletions persist across restarts).
+
 ## [0.1.1] — 2026-12-23
 
 Clean-room release for public distribution (CurseForge-ready).

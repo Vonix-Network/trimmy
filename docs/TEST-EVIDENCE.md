@@ -1,4 +1,4 @@
-# Test evidence — Trimmy 0.1.1 (Forge 1.18.2)
+# Test evidence — Trimmy 1.0.0 (Forge 1.18.2)
 
 ## Automated tests (GitHub Actions, JDK 17)
 
@@ -28,7 +28,7 @@ Workflow: `.github/workflows/build.yml` — `./gradlew --no-daemon build test`
 
 ## Live Forge 1.18.2 server smoke test
 
-Server: Forge 1.18.2-40.2.17, Java 17, mod `Trimmy-1.18.2-0.1.1.jar`, fresh
+Server: Forge 1.18.2-40.2.17, Java 17, mod `Trimmy-1.18.2-1.0.0.jar`, fresh
 vanilla 1.18.2 test world (`world/`) with 2025 spawn chunks across 4 regions and
 two synthetic out-of-spawn regions (`r.50.50`, `r.51.50`):
 

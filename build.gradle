@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "network.vonix"
-version = "0.1.1"
+version = "1.0.0"
 archivesBaseName = "Trimmy-1.18.2"
 
 repositories {
