@@ -1,0 +1,16 @@
+name: Trimmy
+version: '${version}'
+main: network.vonix.trimmy.paper.TrimmyPlugin
+api-version: '1.18'
+authors: [Vonix Network]
+description: Server-side world trim with inhabited-time filter, dry-run and claim protection.
+website: https://github.com/Vonix-Network/trimmy
+commands:
+  trimmy:
+    description: Trim old uninhabited chunks (status, trim, confirm, cancel, reload)
+    usage: /trimmy status | trim <world|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload
+    permission: trimmy.admin
+permissions:
+  trimmy.admin:
+    description: Allows use of Trimmy commands
+    default: op

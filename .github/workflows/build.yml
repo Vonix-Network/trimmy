@@ -29,6 +29,7 @@ jobs:
           - { mc: '1.21.1', loader: 'fabric', dir: 'trimmy-1.21.1-fabric-neoforge', java: '21', tasks: ':common:test :fabric:build' }
           - { mc: '1.21.1', loader: 'neoforge', dir: 'trimmy-1.21.1-fabric-neoforge', java: '21', tasks: ':common:test :neoforge:build' }
           - { mc: '26.1.2', loader: 'neoforge', dir: 'trimmy-26.1.2-neoforge', java: '25', tasks: 'test build' }
+          - { mc: 'paper', loader: 'plugin', dir: 'trimmy-paper', java: '17', tasks: 'test build' }
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
