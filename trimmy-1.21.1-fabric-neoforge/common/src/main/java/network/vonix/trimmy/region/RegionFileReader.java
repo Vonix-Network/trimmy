@@ -55,7 +55,8 @@ public final class RegionFileReader implements Closeable {
         final int sectorCount = location & 0xFF;
         if (sectorOffset < 2 || sectorCount < 1
                 || (long) (sectorOffset + sectorCount) * SECTOR_BYTES > fileLength) {
-            throw new IOException("invalid region location entry in slot " + slot + " of " + file);
+            throw new IOException("invalid region location entry in slot " + slot + " of " + file
+                    + " (offset=" + sectorOffset + ", sectors=" + sectorCount + ", fileLength=" + fileLength + ")");
         }
         raf.seek((long) sectorOffset * SECTOR_BYTES);
         final int length = raf.readInt();

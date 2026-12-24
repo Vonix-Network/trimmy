@@ -1,64 +1,70 @@
 # Architecture
 
-Trimmy is a single-module Forge 1.18.2 mod with a loader-neutral trim core. This
-document describes the source layout, execution flow, threading model, region/NBT
-engine, byte accounting, and extension points.
+Trimmy is a multi-lane Minecraft server mod (VSU-style repository: five Minecraft
+version projects covering nine loader cells) with a loader-neutral trim core. This
+document describes the repository/source layout, loader glue, execution flow,
+threading model, region/NBT engine, byte accounting, and extension points.
 
-## Source layout
-
-```text
-src/main/java/network/vonix/trimmy/
-├── TrimmyMod.java                 Forge @Mod entrypoint, config load, command registration
-├── TrimmyConfig.java              JSON config (config/trimmy.json) with validation/reload
-├── command/
-│   └── TrimmyCommand.java         Brigadier /trimmy tree, parsing, confirmation, worker orchestration
-├── platform/
-│   └── WorldTarget.java           Dimension paths + server-thread region cache eviction (Forge/MC glue)
-├── data/
-│   ├── NbtValue.java              Immutable NBT tree view
-│   └── NbtReader.java             Original NBT reader (streaming root-long + full tree)
-├── region/
-│   ├── RegionFileReader.java      Original region file reader/validator + InhabitedTime extraction
-│   └── RegionHeader.java          Location header reader for POI/entity files
-└── trim/
-    ├── TrimJob.java               Region-level trim & dry-run engine
-    ├── TrimShape.java             Selection shape interface
-    ├── TrimShapes.java            Chunk-aligned square/circle shapes
-    ├── InhabitedTimeFilter.java   Inclusive min..max inhabited tick filter
-    ├── TrimOptions.java           Token parser for side/filter/dry-run
-    ├── TrimResult.java            Counters/byte totals/elapsed
-    ├── ChunkClaims.java           Claim provider interface
-    ├── ClaimIndex.java            Composite claim loader/index (Flan+OPAC+FTB+ClaimChunk)
-    ├── FlanClaims.java            Flan JSON claim reader
-    ├── OpenPartiesClaims.java     OPAC NBT claim reader
-    ├── FtbChunksClaims.java       FTB Chunks SNBT claim reader
-    ├── ClaimChunkClaims.java      ClaimChunk binary .dat claim reader
-    └── SnbtParser.java            Tolerant SNBT parser for FTB Chunks
-```
-
-Resources:
+## Repository and source layout
 
 ```text
-src/main/resources/
-├── META-INF/mods.toml             Forge metadata: modId trimmy, MIT, displayTest IGNORE_SERVER_VERSION
-├── META-INF/accesstransformer.cfg Access transformers for region cache fields
-└── pack.mcmeta                    Pack metadata (pack_format 8)
+trimmy/
+├── shared/
+│   ├── main/java/network/vonix/trimmy/    canonical loader-neutral core
+│   │   ├── TrimmyCore.java                runtime state (config + RegionCacheHandler)
+│   │   ├── TrimmyConfig.java              config/trimmy.json (original JSON parser)
+│   │   ├── data/                          Json, NbtReader, NbtValue
+│   │   ├── region/                        RegionFileReader, RegionHeader
+│   │   ├── trim/                          TrimJob, shapes, filters, claim readers
+│   │   └── platform/RegionCacheHandler.java
+│   └── test/java/network/vonix/trimmy/trim/  shared 28-test suite
+├── scripts/
+│   ├── generate-lanes.py                  generates every lane from shared/ + templates
+│   └── templates/                         TrimmyCommand.java.tmpl, WorldTarget.java.tmpl
+├── trimmy-1.18.2-fabric-forge/    common/ + fabric/ + forge/
+├── trimmy-1.19.2-fabric-forge/    common/ + fabric/ + forge/
+├── trimmy-1.20.1-fabric-forge/    common/ + fabric/ + forge/
+├── trimmy-1.21.1-fabric-neoforge/ common/ + fabric/ + neoforge/
+├── trimmy-26.1.2-neoforge/        standalone NeoForge/ModDevGradle project
+└── .github/workflows/             build.yml (9-lane CI) + release.yml (9-asset release)
 ```
 
-Tests:
+Each generated lane contains the shared core plus version-specific files:
 
 ```text
-src/test/java/network/vonix/trimmy/trim/
-├── TestWorlds.java                Synthetic region writer (normal + external .mcc chunks)
-├── TrimJobTest.java               Engine/dry-run/POI/external/boundary/fail-safe tests
-├── TrimOptionsTest.java           Command option parsing tests
-├── FlanClaimsTest.java            Flan fixtures
-├── OpenPartiesClaimsTest.java     OPAC NBT fixtures (incl. gzip)
-├── FtbChunksClaimsTest.java       FTB SNBT fixtures
-├── ClaimChunkClaimsTest.java      ClaimChunk binary fixtures
-├── SnbtParserTest.java            SNBT parser tests
-└── NbtReaderTest.java             NBT reader streaming/tree/failure tests
+<lane>/common/src/main/java/network/vonix/trimmy/
+├── (shared core: TrimmyCore, TrimmyConfig, data/, region/, trim/)
+├── command/TrimmyCommand.java     generated per MC version (sendSuccess/Component,
+│                                  permission predicate, dimension identifier API)
+└── platform/WorldTarget.java      dimension folder resolution + server-thread
+                                   cache-eviction delegation
+
+<lane>/<loader>/src/main/java/...
+├── network/vonix/trimmy/<loader>/
+│   ├── Trimmy<Loader>.java        loader entrypoint (@Mod / ModInitializer)
+│   └── <Loader>RegionCacheHandler.java   AT/Mixin/reflection cache eviction
+└── (Fabric) network/vonix/trimmy/fabric/mixin/*Accessor.java  Mixin accessors
 ```
+
+Resources per loader: Fabric `fabric.mod.json` + `trimmy.mixins.json`; Forge
+`META-INF/mods.toml` + `META-INF/accesstransformer.cfg` + `pack.mcmeta`; NeoForge
+1.21.1 `META-INF/neoforge.mods.toml` + `accesstransformer.cfg`; NeoForge 26.1.2
+`META-INF/neoforge.mods.toml`. Mod id is always `trimmy`, license MIT, server-only
+metadata (`environment: server` / `displayTest = "IGNORE_SERVER_VERSION"`).
+
+## Shared core packages
+
+| Package/file | Role |
+| --- | --- |
+| `TrimmyCore` | `MOD_ID`, `VERSION`, config lifecycle, installed `RegionCacheHandler` |
+| `TrimmyConfig` | `config/trimmy.json` load/save/validate using original `data.Json` |
+| `data/Json` | Dependency-free JSON parser/escaper (config + Flan claims) |
+| `data/NbtReader`/`NbtValue` | Original NBT reader: streaming root-long + full tree |
+| `region/RegionFileReader`/`RegionHeader` | Original region header/chunk reader/validator |
+| `trim/TrimJob` | Region-level trim and dry-run engine |
+| `trim/TrimShapes` | Chunk-aligned `square`/`circle` selections |
+| `trim/InhabitedTimeFilter`/`TrimOptions`/`TrimResult` | Filter, command token parser, counters |
+| `trim/ClaimIndex` + four provider readers + `SnbtParser` | Fail-closed claim protection |
 
 ## Component view
 
@@ -232,29 +238,31 @@ region map (`regionKey = (regionX << 32) | regionZ`) for O(1) chunk lookup;
 `ClaimIndex` ORs the providers. Provider failures abort the whole trim/dry-run with
 a message naming the provider. See [CLAIM-PROTECTION.md](CLAIM-PROTECTION.md).
 
-## Region cache eviction (Forge)
+## Region cache eviction (per lane)
 
 Minecraft caches `RegionFile` instances with in-memory headers. After a real trim,
 a later server save in a partially trimmed region could rewrite the old header and
-restore zeroed entries. `WorldTarget.evictChunkStorageCaches` runs on the server
-thread and closes/clears caches for:
+restore zeroed entries. `WorldTarget.reloadChunkStorage()` schedules
+`TrimmyCore.getRegionCacheHandler().evict(level)` on the server thread (waiting up to
+15 seconds) after each real trim. The handler closes/clears caches for:
 
 - `ServerLevel.getChunkSource().chunkMap.worker.storage.regionCache`
   (`ChunkStorage.worker`, `IOWorker.storage`, `RegionFileStorage.regionCache`)
-- `world.getPoiManager()` (`SectionStorage.worker.storage.regionCache`)
-- `world.entityManager.permanentStorage` (`EntityStorage.worker.storage.regionCache`)
+- `world.getPoiManager()` (`SectionStorage.worker.storage.regionCache` on
+  1.18–1.20; `SectionStorage.simpleRegionStorage.worker.storage.regionCache` on
+  1.21.1)
+- `world.entityManager.permanentStorage` (`EntityStorage.worker.storage.regionCache`
+  on 1.18–1.20; `EntityStorage.simpleRegionStorage.worker.storage.regionCache` on
+  1.21.1)
 
-Access is opened through `META-INF/accesstransformer.cfg`:
+Per-lane implementation:
 
-```text
-public net.minecraft.world.level.chunk.storage.ChunkStorage f_63495_ # worker
-public net.minecraft.world.level.chunk.storage.IOWorker f_63518_ # storage
-public net.minecraft.world.level.chunk.storage.RegionFileStorage f_63699_ # regionCache
-public net.minecraft.world.level.chunk.storage.SectionStorage f_63773_ # worker
-public net.minecraft.server.level.ServerLevel f_143244_ # entityManager
-public net.minecraft.world.level.entity.PersistentEntitySectionManager f_157493_ # permanentStorage
-public net.minecraft.world.level.chunk.storage.EntityStorage f_156539_ # worker
-```
+| Lanes | Mechanism |
+| --- | --- |
+| 1.18.2/1.19.2/1.20.1 Forge | `META-INF/accesstransformer.cfg` opening the SRG fields (`f_63495_`, `f_63518_`, `f_63699_`, `f_63773_`, `f_143244_`, `f_157493_`, `f_156539_`) |
+| 1.21.1 NeoForge | `accesstransformer.cfg` opening official-named fields (`worker`, `storage`, `regionCache`, `simpleRegionStorage`, `entityManager`, `permanentStorage`) |
+| 1.18.2–1.21.1 Fabric | `@Mixin` `@Accessor` interfaces in `network.vonix.trimmy.fabric.mixin` + `trimmy.mixins.json` (intermediary-safe) |
+| 26.1.2 NeoForge | Best-effort reflection over the same cache chain; safely no-ops if internals changed |
 
 `RegionFile.close()` pads/forces the file but does not write the header, so closing
 the cached handles is safe. Eviction is best-effort; failures are swallowed so a
@@ -271,20 +279,26 @@ update `TRIMMY_CLAIMS` documentation.
 
 ### Port to another loader / Minecraft version
 
-The packages `trim/`, `data/`, `region/` and `TrimmyConfig` are loader-neutral Java
-17. A new lane needs:
+Lanes are generated from `shared/` by `scripts/generate-lanes.py` (see
+[DEVELOPMENT.md](DEVELOPMENT.md)). The shared packages use only Java 17 standard
+library, except `platform/RegionCacheHandler` which references `ServerLevel`; the
+generator writes `TrimmyCommand`/`WorldTarget` per MC version for API differences
+(Component/sendSuccess, permission API, `dimension().location()` vs
+`dimension().identifier()`).
 
-1. Loader entrypoint + command registration (Brigadier tree is identical; API
-   imports differ).
-2. `WorldTarget` equivalent: dimension storage paths (`DimensionType.getStorageFolder`
-   or loader API), config directory, server-thread region-cache eviction
-   (reflect/AT/Mixin depending on loader/version).
-3. Loader metadata (`mods.toml`/`neoforge.mods.toml`/`fabric.mod.json`) with mod id
-   `trimmy`, version, MIT license, server-only markers (`displayTest` /
-   `environment: server`).
-4. Re-verify claim store paths/schemas for the target MC version and add version-
-   specific tests; add new claim providers such as Cadmus for 1.19.4+.
-5. CI build + test job for the lane, artifact upload, and live server smoke test.
+A new lane needs:
 
-See [ROADMAP.md](ROADMAP.md) and [DEVELOPMENT.md](DEVELOPMENT.md) for the planned
+1. A version entry in `scripts/generate-lanes.py` (MC, Java, Loom/Gradle,
+   loader versions, metadata ranges, fabric command callback version).
+2. Loader entrypoint + command registration (Brigadier tree is shared; API imports
+   differ per loader).
+3. `RegionCacheHandler` implementation: AT for Forge/NeoForge, Mixin accessors for
+   Fabric, or best-effort reflection for very new NeoForge.
+4. Loader metadata (`mods.toml`/`neoforge.mods.toml`/`fabric.mod.json`) with mod id
+   `trimmy`, version, MIT license, server-only markers.
+5. Re-verify claim store formats and region/NBT expectations for the target MC
+   version; add version-specific tests and fixtures.
+6. CI matrix cell + artifact upload + live dedicated-server smoke test.
+
+See [ROADMAP.md](ROADMAP.md) and [DEVELOPMENT.md](DEVELOPMENT.md) for the lane
 matrix and checklist.

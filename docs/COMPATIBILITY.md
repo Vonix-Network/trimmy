@@ -1,99 +1,95 @@
 # Compatibility
 
-## Supported environment (Trimmy 1.0.0)
+## Supported matrix (Trimmy 1.1.0)
 
-| Component | Supported | Tested |
-| --- | --- | --- |
-| Minecraft | 1.18.2 (`[1.18.2,1.19)`) | 1.18.2 |
-| Server loader | Forge `40.2.x` (dependency range `[40,)`) | Forge `1.18.2-40.2.17` |
-| Java runtime | Java 17 | Temurin 17 (CI and local test server) |
-| Side | Server only | Dedicated server boot + command tests |
-| Client | Not required | `displayTest = "IGNORE_SERVER_VERSION"` |
-| Mod id | `trimmy` | — |
-| License | MIT | — |
+| Minecraft | Forge | NeoForge | Fabric | Java | CI lane directory |
+| --- | --- | --- | --- | --- | --- |
+| 1.18.2 | ✅ 40.3.x | — | ✅ loader 0.19.2 / API 0.77.0+1.18.2 | 17 | `trimmy-1.18.2-fabric-forge` |
+| 1.19.2 | ✅ 43.5.x | — | ✅ loader 0.19.2 / API 0.77.0+1.19.2 | 17 | `trimmy-1.19.2-fabric-forge` |
+| 1.20.1 | ✅ 47.4.x | — | ✅ loader 0.19.2 / API 0.92.9+1.20.1 | 17 | `trimmy-1.20.1-fabric-forge` |
+| 1.21.1 | — | ✅ 21.1.215 | ✅ loader 0.16.0 / API 0.116.10+1.21.1 | 21 | `trimmy-1.21.1-fabric-neoforge` |
+| 26.1.2 | — | ✅ 26.1.2.93 (ModDevGradle 2.0.140) | — | 25 | `trimmy-26.1.2-neoforge` |
 
-Other Minecraft versions and mod loaders are **not yet built**. See
-[ROADMAP.md](ROADMAP.md) for the planned matrix.
+All lanes are **server-side only**; clients do not need Trimmy. Fabric lanes
+require Fabric API on the server. Forge/NeoForge lanes require only the loader.
 
-## Server-only metadata
+Tested/live status:
 
-- `META-INF/mods.toml`:
+- **1.18.2 Forge** — built by CI and smoke-tested on a live dedicated Forge
+  1.18.2-40.2.17 server (dry-run == trim, claims preserved, restart persistence).
+- **Other eight lanes** — CI-built and unit-tested (28 shared tests per lane);
+  not yet live-server smoke-tested. Treat live behavior as requiring a dry-run
+  verification on the target server before a real trim.
 
-```toml
-modLoader="javafml"
-loaderVersion="[40,)"
-license="MIT"
-[[mods]]
-modId="trimmy"
-version="1.0.0"
-displayTest="IGNORE_SERVER_VERSION"
-```
+## Metadata per lane
 
-- Forge/Minecraft dependencies declare `versionRange="[40,)"` and
-  `versionRange="[1.18.2,1.19)"`.
-- No `fabric.mod.json` or NeoForge metadata is present in the 1.18.2 Forge jar.
-- The jar contains no client code, assets, mixins, or networking; only server-side
-  classes and the access transformer needed for region-cache eviction.
+- **Forge** (`META-INF/mods.toml`): `modLoader="javafml"`, `license="MIT"`,
+  `modId="trimmy"`, `displayTest="IGNORE_SERVER_VERSION"`, loader ranges
+  `[40,)`, `[43,)`, `[47,)`; Minecraft ranges `[1.18.2,1.19)`, `[1.19.2,1.20)`,
+  `[1.20.1,1.21)`.
+- **NeoForge 1.21.1** (`META-INF/neoforge.mods.toml`): `loaderVersion="[4,)"`,
+  `displayTest="IGNORE_SERVER_VERSION"`, neoforge `[21.1,)`, minecraft
+  `[1.21.1,1.21.2)`.
+- **NeoForge 26.1.2** (`META-INF/neoforge.mods.toml`): `loaderVersion="[11,)"`,
+  `displayTest="IGNORE_SERVER_VERSION"`, neoforge `[26.1.2.93,)`, minecraft
+  `[26.1.2]`.
+- **Fabric** (`fabric.mod.json`): `"id": "trimmy"`, `"license": "MIT"`,
+  `"environment": "server"`, `depends` on fabricloader, minecraft (`~<mc>`),
+  java (`>=17`/`>=21`), `fabric-api`.
+- Jar naming: `trimmy-<mc>-<loader>-<version>.jar`; mod id stays `trimmy` on every
+  lane and config path stays `config/trimmy.json`.
 
-## Claim mod compatibility (1.18.2)
+## Claim mod compatibility
 
 | Claim mod | Format reader | Tested against | Notes |
 | --- | --- | --- | --- |
-| Flan | `FlanClaims` | Flan 1.11.x (fixtures based on 1.11.9 1.18.2 source) | Subclaims + `!AdminClaims.json` supported; per-dimension `data/claims/*.json` |
+| Flan | `FlanClaims` | Flan 1.11.x (fixtures based on 1.11.9 1.18.2 source) | Subclaims + `!AdminClaims.json`; per-dimension `data/claims/*.json` |
 | Open Parties and Claims | `OpenPartiesClaims` | OPAC 1.18.2 NBT layout (0.7+ through 0.34.x schema checked) | `player-claims/*.nbt`; gzip auto-detected; anchors ignored |
 | FTB Chunks | `FtbChunksClaims` | FTB Chunks 1.18.x team SNBT (`<world>/ftbchunks/*.snbt`) | Also checks legacy `<world>/data/ftbchunks`; tolerant SNBT parser |
 | ClaimChunk (Lupicus) | `ClaimChunkClaims` | `claimchunk.dat` version 100 (1.18–1.21 format) | Global `.dat`; filters by dimension id |
 
-Additional claim mods (Cadmus, etc.) are not protected in 1.0.0. `trimmy status`
-shows loaded provider counts; `total=0` on a server with claims indicates the
-store path/format is not recognized. Always verify before a real trim.
+The same four readers are compiled into every lane. Claim mods may change their
+on-disk formats between Minecraft versions; always run `trimmy status` on the target
+server and confirm non-zero `TRIMMY_CLAIMS` counts before a real trim. Cadmus and
+Bukkit/Paper claim plugins are not supported yet; see [ROADMAP.md](ROADMAP.md).
 
 ## World format expectations
 
-- Minecraft 1.18.2 Anvil region files (`region/r.X.Z.mca`, `poi/`, `entities/`,
-  external `c.X.Z.mcc` chunks).
+- Anvil region files (`region/r.X.Z.mca`, `poi/`, `entities/`, external
+  `c.X.Z.mcc` chunks) for the target Minecraft version.
 - Chunk NBT root compound with `InhabitedTime` as a `LONG` (missing treated as `0`).
 - Supported region compression: gzip (1), zlib (2), uncompressed (3). LZ4 (4) is
   unsupported and causes the region to be skipped fail-safe.
 - Region sizes/locations must fit the standard 4 KiB sector format; invalid/truncated
   region files are skipped without modification.
 
-## Incompatible or unsupported
-
-- **Other Minecraft versions** (1.19.x, 1.20.x, 1.21.x, 26.x): not built for 1.0.0.
-  Do not drop the 1.18.2 jar into a different MC version server.
-- **Fabric / NeoForge / Quilt**: not built for 1.18.2 in 1.0.0.
-- **Clients**: do not install on clients; server-only.
-- **Proxy/Bukkit/Spigot/Paper servers**: no Bukkit plugin exists.
-- **Claim plugins outside modded claim mods** (GriefPrevention, Towny, Lands, etc.):
-  not supported.
-- **Worlds on other storage formats/compressors** (LZ4 region compression, custom
-  region storage mods): regions skipped or behavior undefined; verify with a
-  dry-run.
-- **Forge versions below 40** or Minecraft not 1.18.2: metadata rejects loading.
-
 ## Mod interaction notes
 
-- No mixins are used; the only bytecode access beyond public APIs is the Forge
-  access transformer for region-cache fields (`ChunkStorage.worker`,
-  `IOWorker.storage`, `RegionFileStorage.regionCache`, `SectionStorage.worker`,
+- **Fabric** uses Mixin accessor mixins for region-cache eviction; no gameplay
+  mixins.
+- **Forge 1.18/1.19/1.20** uses access transformers for SRG region-cache fields
+  (`ChunkStorage.f_63495_ worker`, `IOWorker.f_63518_ storage`,
+  `RegionFileStorage.f_63699_ regionCache`, `SectionStorage.f_63773_ worker`,
+  `ServerLevel.f_143244_ entityManager`,
+  `PersistentEntitySectionManager.f_157493_ permanentStorage`,
+  `EntityStorage.f_156539_ worker`).
+- **NeoForge 1.21.1** uses access transformers for official-named fields
+  (`ChunkStorage.worker`, `IOWorker.storage`, `RegionFileStorage.regionCache`,
+  `SectionStorage.simpleRegionStorage`, `SimpleRegionStorage.worker`,
   `ServerLevel.entityManager`, `PersistentEntitySectionManager.permanentStorage`,
-  `EntityStorage.worker`).
-- Trimmy does not register blocks/items/entities/worldgen, does not touch gameplay,
-  and does not open sockets or make network requests.
-- Trimmy reads claim files as plain files; claim mods do not need to be loaded for
-  Trimmy to protect their data. If a claim mod is installed, `save-all flush` before
-  scanning/trimming so its files on disk are current.
-- Claim mods that upgrade their on-disk format in a future version may not match
-  Trimmy 1.0.0’s readers; verify `TRIMMY_CLAIMS` counts and test on a copy before
-  trimming a world with a changed claim mod version.
+  `EntityStorage.simpleRegionStorage`).
+- **NeoForge 26.1.2** uses best-effort reflection for region-cache eviction; if the
+  internal layout changed, eviction safely no-ops (trim results unaffected).
+- Trimmy does not register blocks/items/entities/worldgen, does not open sockets or
+  make network requests, and contains no client assets.
+- Claim mods do not need to be loaded for Trimmy to protect their data. Run
+  `save-all flush` before scanning/trimming so claim files on disk are current.
 
-## Version matrix status
+## Incompatible or unsupported
 
-| MC | Forge | Fabric | NeoForge | Trimmy status |
-| --- | --- | --- | --- | --- |
-| 1.18.2 | ✔ 40.2.x | — | — | **Released 1.0.0** (Forge) |
-| 1.19.2 | — | — | — | Planned |
-| 1.20.1 | — | — | — | Planned |
-| 1.21.1 | — | — | — | Planned (priority; Vonix live trim servers) |
-| 26.1.2 | — | — | — | Planned (separate toolchain lane) |
+- Minecraft versions outside the matrix above (do not drop a lane jar into another
+  MC version).
+- Clients (server-only), Bukkit/Spigot/Paper plugins, custom region storage mods,
+  LZ4 region compression, claim plugins other than the four supported mods.
+- Loader versions below the metadata minimums or Java versions below the lane
+  requirement.

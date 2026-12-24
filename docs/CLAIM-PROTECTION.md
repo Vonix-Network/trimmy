@@ -25,7 +25,7 @@ claim mod to be installed or loaded.
 > written its latest claim files to disk. Claim mods may buffer writes until a
 > world save.
 
-## Supported providers (1.18.2)
+## Supported providers (all lanes)
 
 Order in `TRIMMY_CLAIMS`: `flan`, `opac`, `ftbchunks`, `claimchunk`.
 

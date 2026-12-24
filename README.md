@@ -7,13 +7,28 @@ claimed chunk safe. No world download, no client mod, no external services.
 [![Build and Test](https://github.com/Vonix-Network/trimmy/actions/workflows/build.yml/badge.svg)](https://github.com/Vonix-Network/trimmy/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/Vonix-Network/trimmy)](https://github.com/Vonix-Network/trimmy/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Minecraft](https://img.shields.io/badge/Minecraft-1.18.2-62B47A.svg)](docs/COMPATIBILITY.md)
-[![Forge](https://img.shields.io/badge/Forge-40.2.x-orange.svg)](docs/COMPATIBILITY.md)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.18.2%20%E2%80%93%2026.1.2-62B47A.png)
 
-> **Current release:** 1.0.0 — Minecraft 1.18.2, Forge 40.2.x, server-side only.  
-> Other mod loaders and Minecraft versions are on the [roadmap](docs/ROADMAP.md).
+> **Current release:** 1.1.0 — all nine VSU-style lanes built by CI:
+> 1.18.2/1.19.2/1.20.1 Fabric + Forge, 1.21.1 Fabric + NeoForge, 26.1.2 NeoForge.
 
 ---
+
+## Supported versions and loaders
+
+| Minecraft | Forge | NeoForge | Fabric | Java | Jar pattern |
+| --- | --- | --- | --- | --- | --- |
+| 1.18.2 | ✅ | — | ✅ | 17 | `trimmy-1.18.2-<loader>-1.1.0.jar` |
+| 1.19.2 | ✅ | — | ✅ | 17 | `trimmy-1.19.2-<loader>-1.1.0.jar` |
+| 1.20.1 | ✅ | — | ✅ | 17 | `trimmy-1.20.1-<loader>-1.1.0.jar` |
+| 1.21.1 | — | ✅ | ✅ | 21 | `trimmy-1.21.1-<loader>-1.1.0.jar` |
+| 26.1.2 | — | ✅ | — | 25 | `trimmy-26.1.2-neoforge-1.1.0.jar` |
+
+Every lane is **server-side only**: clients do not need Trimmy. Fabric lanes depend
+on Fabric API for command registration; Forge/NeoForge lanes have no extra mod
+dependencies. The repository layout follows Vonix Server Utilities (VSU): one
+directory per Minecraft version containing shared `common/` code plus loader-specific
+modules, with the 26.1.2 lane as a standalone NeoForge/ModDevGradle project.
 
 ## Why Trimmy
 
@@ -22,20 +37,17 @@ exploration, chunk loading, or world generation but never meaningfully inhabited
 Trimmy gives server owners a safe, auditable way to reclaim that space **on the
 server itself**:
 
-- **Server-side and offline from the client's perspective** — no world download,
-  no client installation; clients connect normally.
+- **Server-side** — no world download, no client installation; clients connect normally.
 - **Filter by inhabited time** — by default deletes only chunks with
-  `InhabitedTime <= 6000` ticks (5 minutes of player proximity), configurable
-  globally or per command.
+  `InhabitedTime <= 6000` ticks (5 minutes), configurable globally or per command.
 - **Claim-aware by design** — reads the claim stores of the four most popular
-  1.18.2 claim mods directly from disk and never deletes a claimed chunk.
-- **Dry-run first** — scan-only mode reports exactly what would be deleted and
-  writes nothing; the shipped workflow requires approving those numbers before a
-  real trim.
+  claim mods directly from disk and never deletes a claimed chunk.
+- **Dry-run first** — scan-only mode reports exactly what would be deleted and writes
+  nothing; the shipped workflow requires approving those numbers before a real trim.
 - **Fail-closed** — unreadable claim data aborts the trim before deleting anything;
   unreadable or unsupported region files are skipped untouched.
 - **Original, clean-room implementation** — MIT licensed; no code copied from
-  Chunky, MCA Selector, or any claim mod.
+  Chunky, MCA Selector, or any claim mod; no third-party libraries shaded.
 
 ## Feature summary
 
@@ -52,9 +64,13 @@ server itself**:
 
 ## Quick start
 
-1. Drop `Trimmy-1.18.2-1.0.0.jar` into the server's `mods/` folder (Forge 1.18.2).
-2. Restart the server. Trimmy creates `config/trimmy.json` with safe defaults.
-3. From the server console (no leading slash), flush and scan:
+1. Pick the jar matching your server's Minecraft version and loader from
+   [GitHub Releases](https://github.com/Vonix-Network/trimmy/releases/latest)
+   (e.g. `trimmy-1.18.2-forge-1.1.0.jar` for Claws of Berk or
+   `trimmy-1.21.1-neoforge-1.1.0.jar` for the Vonix NeoForge 1.21.1 servers).
+2. Drop it into the server's `mods/` folder (Fabric servers also need Fabric API).
+3. Restart the server. Trimmy creates `config/trimmy.json` with safe defaults.
+4. From the server console (no leading slash), flush and scan:
 
 ```text
 save-all flush
@@ -63,8 +79,8 @@ trimmy status
 trimmy trim all square 0 0 0 0 outside 6000 dry-run
 ```
 
-4. Review the `TRIMMY_SCAN` / `TRIMMY_SCAN_TOTAL` numbers and approve them.
-5. Trim one dimension at a time, confirming each prompt:
+5. Review the `TRIMMY_SCAN` / `TRIMMY_SCAN_TOTAL` numbers and approve them.
+6. Trim one dimension at a time, confirming each prompt:
 
 ```text
 trimmy trim minecraft:overworld square 0 0 0 0 outside 6000
@@ -75,7 +91,7 @@ trimmy trim minecraft:the_end square 0 0 0 0 outside 6000
 trimmy confirm
 ```
 
-6. Stop and start the server fully. Restart re-enables autosave.
+7. Stop and start the server fully. Restart re-enables autosave.
 
 > **Always take a full world backup before a real trim.** `save-off` prevents
 > autosaves racing the trim, but it does not stop the shutdown save from flushing
@@ -90,14 +106,16 @@ dependency on any claim mod, and no requirement that the claim mod be installed:
 | Claim mod | Version context | On-disk store | Status |
 | --- | --- | --- | --- |
 | **Flan** | 1.11.x (tested 1.11.9) | `<dimension>/data/claims/*.json` incl. subclaims and `!AdminClaims.json` | Supported, tested |
-| **Open Parties and Claims** | 1.18.2 NBT format (0.7+ through 0.34.x schema) | `<world>/data/openpartiesandclaims/player-claims/*.nbt` | Supported, tested |
+| **Open Parties and Claims** | 1.18.2 NBT layout (0.7+ through 0.34.x schema) | `<world>/data/openpartiesandclaims/player-claims/*.nbt` | Supported, tested |
 | **FTB Chunks** | 1.18.x team SNBT | `<world>/ftbchunks/*.snbt` | Supported, tested |
 | **ClaimChunk** (Lupicus) | `claimchunk.dat` version 100 | `<world>/data/claimchunk.dat` | Supported, tested |
 | Cadmus | 1.19.4+ | — | [Roadmap](docs/ROADMAP.md) |
-| Bukkit/Paper claim plugins | — | — | Out of scope for this Forge mod |
+| Bukkit/Paper claim plugins | — | — | Out of scope for this mod |
 
 Any malformed claim file aborts the trim before a chunk is touched. Claimed
-positions always block whole-region deletion. Details and schemas:
+positions always block whole-region deletion. Claim readers use the same on-disk
+formats across all lanes; per-version claim mod releases should be verified with
+`trimmy status` before a real trim. Details and schemas:
 [docs/CLAIM-PROTECTION.md](docs/CLAIM-PROTECTION.md).
 
 ## Commands
@@ -111,9 +129,10 @@ positions always block whole-region deletion. Details and schemas:
 | `/trimmy cancel` | Clear the pending trim |
 | `/trimmy reload` | Reload `config/trimmy.json` |
 
-All commands require **permission level 4** (server console or op). In-game use a
-leading slash; in the server console omit it. `all` is only allowed with `dry-run`.
-Full syntax, argument rules and examples: [docs/COMMANDS.md](docs/COMMANDS.md).
+All commands require operator permission (level 4; NeoForge 26.1.2 uses the new
+permission-set API equivalent). In-game use a leading slash; in the server console
+omit it. `all` is only allowed with `dry-run`. Full syntax, argument rules and
+examples: [docs/COMMANDS.md](docs/COMMANDS.md).
 
 ## Configuration
 
@@ -138,19 +157,19 @@ Full documentation lives in [`docs/`](docs/INDEX.md):
 
 | Document | Contents |
 | --- | --- |
-| [Installation](docs/INSTALLATION.md) | Requirements, install/update/uninstall, verification, server-only behaviour |
+| [Installation](docs/INSTALLATION.md) | Choosing the lane jar, requirements, install/update/uninstall, verification |
 | [Commands](docs/COMMANDS.md) | Complete command reference, argument grammar, shapes, thresholds, output markers |
 | [Claim Protection](docs/CLAIM-PROTECTION.md) | Provider list, exact on-disk paths/schemas, fail-closed rules, adding providers |
 | [Configuration](docs/CONFIGURATION.md) | `trimmy.json` fields, defaults, validation, reload semantics |
 | [Safety & Operations](docs/SAFETY.md) | Backup/dry-run/confirm workflow, `save-off`, spawn area caveat, rollback, limits |
-| [Architecture](docs/ARCHITECTURE.md) | Package map, execution flow, threading, region engine, counters and byte math |
-| [Compatibility](docs/COMPATIBILITY.md) | Supported MC/loader/Java, tested stack, claim mod versions, other loaders/versions |
-| [Testing](docs/TESTING.md) | Test strategy, unit test inventory, live server test protocol, evidence |
+| [Architecture](docs/ARCHITECTURE.md) | Multi-lane layout, loader glue, execution flow, threading, region engine, counters |
+| [Compatibility](docs/COMPATIBILITY.md) | Full 9-lane matrix, tested stack, claim mod versions, world format |
+| [Testing](docs/TESTING.md) | Test strategy, 28-test inventory, 9-lane CI matrix, live server protocol |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common errors, skipped regions, claim aborts, spawn regen, diagnostics |
-| [Development](docs/DEVELOPMENT.md) | Build, tests, clean-room provenance policy, adding loaders/versions, release checklist |
-| [Roadmap](docs/ROADMAP.md) | Version/loader matrix plan and claim-provider roadmap |
-| [Publishing](docs/PUBLISHING.md) | CurseForge/Modrinth/GitHub release metadata and verification checklist |
-| [Test Evidence](docs/TEST-EVIDENCE.md) | Recorded CI and live Forge 1.18.2 server evidence for 1.0.0 |
+| [Development](docs/DEVELOPMENT.md) | Lane generator, toolchains, clean-room policy, adding loaders/versions, release checklist |
+| [Roadmap](docs/ROADMAP.md) | Completed lane matrix and future claim-provider/feature work |
+| [Publishing](docs/PUBLISHING.md) | CurseForge/Modrinth/GitHub release metadata, 9-asset matrix checklist |
+| [Test Evidence](docs/TEST-EVIDENCE.md) | Recorded CI and live Forge 1.18.2 server evidence |
 
 Project policies: [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [Code of Conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md).
@@ -168,22 +187,46 @@ through Minecraft:
    entities), deletes external `.mcc` files, and removes entire region + POI +
    entities files when all 1,024 positions qualify.
 6. Drops Minecraft's cached region-file handles on the server thread so later saves
-   cannot restore stale headers.
+   cannot restore stale headers (AT on Forge/NeoForge 1.18–1.21.1, Mixin accessors
+   on Fabric, best-effort reflection on 26.1.2).
 
 Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Build
+## Repository layout
 
-Requirements: JDK 17, Git. Gradle wrapper is included (Gradle 7.4.2, Architectury
-Loom 0.12.0-SNAPSHOT, Forge 1.18.2-40.2.17).
-
-```bash
-./gradlew --no-daemon build test
-# Forge jar: build/libs/Trimmy-1.18.2-<version>.jar
+```text
+trimmy/
+├── shared/                        canonical loader-neutral Java core + tests
+├── scripts/generate-lanes.py      generates every lane from shared/ + templates
+├── trimmy-1.18.2-fabric-forge/    common/ + fabric/ + forge/
+├── trimmy-1.19.2-fabric-forge/    common/ + fabric/ + forge/
+├── trimmy-1.20.1-fabric-forge/    common/ + fabric/ + forge/
+├── trimmy-1.21.1-fabric-neoforge/ common/ + fabric/ + neoforge/
+├── trimmy-26.1.2-neoforge/        standalone NeoForge/ModDevGradle lane
+├── docs/                          full documentation
+└── .github/workflows/             build.yml (9-lane CI) + release.yml (9-asset release)
 ```
 
-CI runs the same command on GitHub Actions with JDK 17 and uploads the remapped jar
-and test reports. Development details and the release checklist:
+## Build
+
+Each lane is an independent Gradle project with its own wrapper; CI builds all nine
+lanes with JDK 17 (1.18–1.20), JDK 21 (1.21.1) and JDK 25 (26.1.2):
+
+```bash
+# Architectury lane examples:
+cd trimmy-1.18.2-fabric-forge && ./gradlew --no-daemon :common:test :fabric:build :forge:build
+cd trimmy-1.21.1-fabric-neoforge && ./gradlew --no-daemon :common:test :fabric:build :neoforge:build
+# Standalone 26.1.2 lane:
+cd trimmy-26.1.2-neoforge && ./gradlew --no-daemon test build
+```
+
+Regenerate all lanes after editing `shared/`:
+
+```bash
+python3 scripts/generate-lanes.py
+```
+
+Development details and the release checklist:
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## License and provenance

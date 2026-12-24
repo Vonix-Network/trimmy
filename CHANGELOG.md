@@ -2,6 +2,37 @@
 
 All notable changes to Trimmy are documented here. Versioning follows semver.
 
+## [1.1.0] — 2026-12-24
+
+VSU-style multi-lane release: all nine Minecraft/loader cells build and test in CI.
+
+### Added
+- Version lanes under one repository (shared core + per-version projects):
+  - 1.18.2: Fabric + Forge
+  - 1.19.2: Fabric + Forge
+  - 1.20.1: Fabric + Forge
+  - 1.21.1: Fabric + NeoForge
+  - 26.1.2: NeoForge (standalone ModDevGradle/Java 25 lane)
+- Loader entrypoints/commands/region-cache handlers per lane:
+  - Forge access transformers for 1.18.2–1.20.1 SRG region-cache fields.
+  - NeoForge 1.21.1 access transformers for official-named fields.
+  - Fabric Mixin accessor mixins for all Fabric lanes.
+  - NeoForge 26.1.2 best-effort reflection eviction.
+- `scripts/generate-lanes.py` lane generator and shared canonical source under
+  `shared/`.
+- Nine-lane GitHub Actions build/test matrix and tag-triggered nine-asset release
+  workflow with `SHA256SUMS`.
+- Original dependency-free JSON parser (`data.Json`) replacing Gson usage for config
+  and Flan claim files; Trimmy now shades no third-party libraries on any lane.
+
+### Changed
+- `TrimmyConfig` and `FlanClaims` use `network.vonix.trimmy.data.Json` (no Gson).
+- Version bumped to `1.1.0` across all lanes; jar names
+  `trimmy-<mc>-<loader>-1.1.0.jar`.
+- `WorldTarget` computes dimension folders without version-specific
+  `DimensionType` helpers and delegates cache eviction to the lane's
+  `RegionCacheHandler`.
+
 ## [Unreleased]
 
 ### Documentation

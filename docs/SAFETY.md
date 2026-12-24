@@ -54,6 +54,7 @@ trimmy confirm
   ClaimChunk `.dat`) to disk so Trimmy reads current claim protection and chunk
   data.
 - Wait for `Saved the game` in the log before continuing.
+- Applies to every lane (1.18.2 through 26.1.2).
 
 ### Why `save-off`
 

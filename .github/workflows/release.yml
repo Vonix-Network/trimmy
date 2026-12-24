@@ -1,0 +1,118 @@
+name: Release Trimmy
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.mc }} ${{ matrix.loader }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mc: '1.18.2', loader: 'fabric', dir: 'trimmy-1.18.2-fabric-forge', java: '17', tasks: ':common:test :fabric:build' }
+          - { mc: '1.18.2', loader: 'forge', dir: 'trimmy-1.18.2-fabric-forge', java: '17', tasks: ':common:test :forge:build' }
+          - { mc: '1.19.2', loader: 'fabric', dir: 'trimmy-1.19.2-fabric-forge', java: '17', tasks: ':common:test :fabric:build' }
+          - { mc: '1.19.2', loader: 'forge', dir: 'trimmy-1.19.2-fabric-forge', java: '17', tasks: ':common:test :forge:build' }
+          - { mc: '1.20.1', loader: 'fabric', dir: 'trimmy-1.20.1-fabric-forge', java: '17', tasks: ':common:test :fabric:build' }
+          - { mc: '1.20.1', loader: 'forge', dir: 'trimmy-1.20.1-fabric-forge', java: '17', tasks: ':common:test :forge:build' }
+          - { mc: '1.21.1', loader: 'fabric', dir: 'trimmy-1.21.1-fabric-neoforge', java: '21', tasks: ':common:test :fabric:build' }
+          - { mc: '1.21.1', loader: 'neoforge', dir: 'trimmy-1.21.1-fabric-neoforge', java: '21', tasks: ':common:test :neoforge:build' }
+          - { mc: '26.1.2', loader: 'neoforge', dir: 'trimmy-26.1.2-neoforge', java: '25', tasks: 'test build' }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '${{ matrix.java }}'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Build and test ${{ matrix.mc }} ${{ matrix.loader }}
+        working-directory: ${{ matrix.dir }}
+        run: ./gradlew --no-daemon ${{ matrix.tasks }}
+      - name: Select release jar
+        id: jar
+        working-directory: ${{ matrix.dir }}
+        env:
+          MC: ${{ matrix.mc }}
+          LOADER: ${{ matrix.loader }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          JAR="$(find "$LOADER/build/libs" -maxdepth 1 -type f -name "trimmy-${MC}-${LOADER}-${VERSION}.jar" | sort | head -1)"
+          test -f "$JAR"
+          mkdir -p "$RUNNER_TEMP/release"
+          NAME="trimmy-${MC}-${LOADER}-${VERSION}.jar"
+          cp "$JAR" "$RUNNER_TEMP/release/$NAME"
+          echo "path=$RUNNER_TEMP/release/$NAME" >> "$GITHUB_OUTPUT"
+      - name: Upload lane jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.mc }}-${{ matrix.loader }}
+          path: ${{ steps.jar.outputs.path }}
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: jar-*
+          merge-multiple: true
+      - name: Stage assets and checksums
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          find dist -maxdepth 1 -type f -name '*.jar' -exec cp {} release/ \;
+          test "$(find release -maxdepth 1 -name '*.jar' | wc -l)" -eq 9
+          (cd release && sha256sum *.jar > SHA256SUMS)
+          cat release/SHA256SUMS
+      - name: Write release notes
+        run: |
+          set -euo pipefail
+          {
+            echo "## Trimmy ${GITHUB_REF_NAME}"
+            echo
+            echo "Server-side Minecraft world trim mod — all nine VSU-style Minecraft/loader lanes built by GitHub Actions from this tag."
+            echo
+            echo "| Asset | MC | Loader |"
+            echo "|---|---|---|"
+            for jar in release/*.jar; do
+              base="$(basename "$jar" .jar)"
+              rest="${base#trimmy-}"
+              mc="${rest%-*}"
+              loader="${rest##*-}"
+              printf '| `%s.jar` | %s | %s |\n' "$base" "$mc" "$loader"
+            done
+            echo
+            echo "See [CHANGELOG.md](CHANGELOG.md), [docs/INSTALLATION.md](docs/INSTALLATION.md), [docs/COMMANDS.md](docs/COMMANDS.md) and [docs/SAFETY.md](docs/SAFETY.md)."
+            echo
+            echo "### Checksums"
+            echo '```'
+            cat release/SHA256SUMS
+            echo '```'
+          } > release/RELEASE-NOTES.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Trimmy ${{ github.ref_name }}
+          body_path: release/RELEASE-NOTES.md
+          files: |
+            release/*.jar
+            release/SHA256SUMS
+          draft: false
+          prerelease: false

@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           mkdir -p out
           find . -path '*/build/libs/*.jar' \
-            ! -name '*sources*' ! -name '*dev*' ! -name '*shadow*' \
+            ! -name '*sources*' ! -name '*dev*' ! -name '*shadow*' ! -name '*common*' \
             -exec cp {} out/ \;
           ls -l out
       - name: Upload jar

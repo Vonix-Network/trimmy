@@ -1,33 +1,54 @@
 # Installation
 
+## Choose your lane jar
+
+Trimmy 1.1.0 ships one jar per Minecraft/loader lane. Use the jar matching the exact
+Minecraft version and loader of your server:
+
+| Server | Jar to install | Extra dependency |
+| --- | --- | --- |
+| Minecraft 1.18.2 Forge | `trimmy-1.18.2-forge-1.1.0.jar` | — |
+| Minecraft 1.18.2 Fabric | `trimmy-1.18.2-fabric-1.1.0.jar` | Fabric API |
+| Minecraft 1.19.2 Forge | `trimmy-1.19.2-forge-1.1.0.jar` | — |
+| Minecraft 1.19.2 Fabric | `trimmy-1.19.2-fabric-1.1.0.jar` | Fabric API |
+| Minecraft 1.20.1 Forge | `trimmy-1.20.1-forge-1.1.0.jar` | — |
+| Minecraft 1.20.1 Fabric | `trimmy-1.20.1-fabric-1.1.0.jar` | Fabric API |
+| Minecraft 1.21.1 NeoForge | `trimmy-1.21.1-neoforge-1.1.0.jar` | — |
+| Minecraft 1.21.1 Fabric | `trimmy-1.21.1-fabric-1.1.0.jar` | Fabric API |
+| Minecraft 26.1.2 NeoForge | `trimmy-26.1.2-neoforge-1.1.0.jar` | — |
+
+Java requirements: **17** for 1.18.2/1.19.2/1.20.1 lanes, **21** for 1.21.1,
+**25** for 26.1.2.
+
+Trimmy is server-side only (`environment: server` on Fabric,
+`displayTest = "IGNORE_SERVER_VERSION"` on Forge/NeoForge). Do **not** install it on
+clients.
+
 ## Requirements
 
 | Requirement | Value |
 | --- | --- |
-| Minecraft | 1.18.2 (`[1.18.2,1.19)`) |
-| Server loader | Forge `40.2.x` (tested on `1.18.2-40.2.17`; dependency range `[40,)`) |
-| Java | 17 (required by Minecraft 1.18.2 / Forge 40) |
-| Side | **Server only** — clients do not need Trimmy |
-| Disk | Temporary space for the trimmed world backup recommended before real trims |
-| Permissions | Command permission level 4 (server console or op) |
+| Minecraft | One of the matrix versions above |
+| Loader | Matching lane (Forge 40/43/47, NeoForge 21.1/26.1.2, Fabric loader 0.19.2/0.16.0) |
+| Java | 17 (1.18–1.20), 21 (1.21.1), 25 (26.1.2) |
+| Side | **Server only** |
+| Permissions | Command permission level 4 (console/operator) |
+| Disk | Temporary headroom for a full world backup before real trims |
 
-Trimmy is a server-side Forge mod. It does not add blocks, items, entities,
-networking, or client screens; `displayTest = "IGNORE_SERVER_VERSION"` keeps the
-server compatible with unmodified clients.
+Trimmy adds no blocks, items, entities, networking, or client screens.
 
 ## Install
 
-1. Stop the server (or install while stopped).
-2. Download the release jar from
-   [GitHub Releases](https://github.com/Vonix-Network/trimmy/releases/latest):
-   `Trimmy-1.18.2-<version>.jar`.
-3. Place the jar in the server's `mods/` directory. Do **not** rename it or extract
-   it; do not install it on clients.
+1. Stop the server.
+2. Download the matching jar from
+   [GitHub Releases](https://github.com/Vonix-Network/trimmy/releases/latest).
+3. Place the jar in the server's `mods/` directory. Do not rename/extract it; do not
+   install it on clients.
 4. Start the server.
 5. Confirm the log contains a line like:
 
    ```text
-   [trimmy/]: Trimmy 1.0.0 ready (threshold=6000 ticks, confirmTimeout=60s)
+   [trimmy/]: Trimmy 1.1.0 ready (threshold=6000 ticks, confirmTimeout=60s)
    ```
 
 6. Trimmy creates `config/trimmy.json` in the server's config directory on first
@@ -47,52 +68,42 @@ Expected:
 
 - `trimmy` prints the usage summary with the running Trimmy version.
 - `trimmy status` prints `TRIMMY_STATUS worlds=<n> threshold_ticks=6000` and one
-  `TRIMMY_CLAIMS world=<dimension> ...` line per loaded dimension.
+  `TRIMMY_CLAIMS world=<dimension> flan=... opac=... ftbchunks=... claimchunk=...
+  total=...` line per loaded dimension.
 - If a claim store exists but is malformed, `trimmy status` prints
-  `TRIMMY_CLAIMS_ERROR world=<dimension> error=<reason>` for that dimension
-  without affecting the other dimensions. A real trim or dry-run will abort
-  fail-closed on that dimension until the claim data is fixed.
-
-## Server-only confirmation
-
-- `mods.toml` sets `displayTest="IGNORE_SERVER_VERSION"`.
-- The jar contains no client assets, no mixins that alter gameplay, and no packet
-  handlers.
-- Players connect with a vanilla or modded client that does not include Trimmy.
+  `TRIMMY_CLAIMS_ERROR world=<dimension> error=<reason>` for that dimension without
+  affecting others. Real trims/dry-runs abort fail-closed until fixed.
 
 ## Updating Trimmy
 
-1. Read [CHANGELOG.md](../CHANGELOG.md) and check
-   [COMPATIBILITY.md](COMPATIBILITY.md) for the target Minecraft/Forge version.
-2. Stop the server, replace the old jar in `mods/` with the new one, and start the
-   server.
-3. Run `trimmy status` and a dry-run to verify the new version behaves as expected.
-4. Configuration fields are preserved across updates; new fields use defaults when
-   absent.
+1. Read [CHANGELOG.md](../CHANGELOG.md) and [COMPATIBILITY.md](COMPATIBILITY.md).
+2. Stop the server, replace the old lane jar with the new matching lane jar, start.
+3. Run `trimmy status` and a dry-run to verify expected behavior.
+4. Config fields are preserved across updates; missing fields use defaults.
 
 ## Uninstalling
 
 1. Stop the server.
-2. Remove `Trimmy-*.jar` from `mods/`.
+2. Remove the Trimmy lane jar from `mods/`.
 3. Optionally delete `config/trimmy.json`.
 4. Start the server.
 
-Trimmy does not write custom data into the world save. Trimming itself is
-permanent — always keep backups before real trims.
+Trimmy does not write custom data into the world save. Trimming itself is permanent
+— always keep backups before real trims.
 
-## Compatibility notes when installing alongside claim mods
+## Compatibility notes with claim mods
 
-- Claim mods **do not** need to be present for Trimmy to read their claim files;
-  Trimmy reads the files directly from the world directory.
-- If a claim mod is installed and actively used, run `save-all flush` before a
-  `trimmy status`/`dry-run`/trim so its claim files are flushed to disk first.
-- Verify claim detection with `trimmy status` or the `TRIMMY_CLAIMS` line before a
-  real trim. A `total=0` line for a server that definitely has claims means the
-  claim path/version is not recognized — stop and investigate before trimming.
-  See [CLAIM-PROTECTION.md](CLAIM-PROTECTION.md).
+- Claim mods do not need to be present for Trimmy to read their claim files; Trimmy
+  reads the files directly from the world directory.
+- If a claim mod is installed and actively used, run `save-all flush` before
+  `trimmy status`/dry-run/trim so its claim files are flushed to disk first.
+- Verify claim detection with `trimmy status` (`TRIMMY_CLAIMS`). `total=0` on a
+  server that definitely has claims means the claim path/format for that version is
+  not recognized — stop and investigate before trimming
+  ([CLAIM-PROTECTION.md](CLAIM-PROTECTION.md)).
 
 ## Next steps
 
-- Read the complete command reference: [COMMANDS.md](COMMANDS.md)
-- Read the mandatory safe trim workflow: [SAFETY.md](SAFETY.md)
-- Run a dry-run before any real trim.
+- [COMMANDS.md](COMMANDS.md) — complete command reference
+- [SAFETY.md](SAFETY.md) — mandatory safe trim workflow
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) — diagnostics and common errors

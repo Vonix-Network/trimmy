@@ -1,8 +1,10 @@
 # Command Reference
 
 All Trimmy commands are registered under the `/trimmy` root and require
-**permission level 4** (server console or operator). In-game use a leading slash;
-in the server console omit the slash.
+**permission level 4** (server console or operator). On NeoForge 26.1.2 the same
+access level is checked through the new permission-set API (`LevelBasedPermissionSet`
+/ `PermissionLevel.byId(4)`); console/command sources always pass. In-game use a
+leading slash; in the server console omit the slash.
 
 ```text
 /trimmy

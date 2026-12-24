@@ -1,46 +1,81 @@
 # Development
 
-## Toolchain
+## Toolchain matrix
 
-| Tool | Version / notes |
-| --- | --- |
-| JDK | 17 (Temurin in CI; required by MC 1.18.2 / Forge 40) |
-| Gradle | Wrapper 7.4.2 (`./gradlew`) |
-| Loom | Architectury Loom `0.12.0-SNAPSHOT` (`loom.platform=forge`) |
-| Minecraft | `1.18.2`, official Mojang mappings |
-| Forge | `1.18.2-40.2.17` |
-| Tests | JUnit 4.13.2 |
-| License | MIT |
+Trimmy follows the VSU-style multi-lane layout: one Gradle project per Minecraft
+version with shared `common/` code plus loader modules (`fabric/`, `forge/`, or
+`neoforge/`), and a standalone NeoForge/ModDevGradle lane for 26.1.2.
 
-The build is a single-module Forge project. `build.gradle` declares `archivesBaseName
-= "Trimmy-1.18.2"` and `remapJar` outputs `Trimmy-1.18.2-<version>.jar`.
+| MC | Lane directory | Loaders | Java | Gradle | Loom / plugin | Loader versions |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1.18.2 | `trimmy-1.18.2-fabric-forge` | Fabric, Forge | 17 | 8.10.2 | Architectury Loom 1.7-SNAPSHOT | Fabric loader 0.19.2 / API 0.77.0+1.18.2; Forge 1.18.2-40.3.11 |
+| 1.19.2 | `trimmy-1.19.2-fabric-forge` | Fabric, Forge | 17 | 8.10.2 | Loom 1.7-SNAPSHOT | Fabric loader 0.19.2 / API 0.77.0+1.19.2; Forge 1.19.2-43.5.1 |
+| 1.20.1 | `trimmy-1.20.1-fabric-forge` | Fabric, Forge | 17 | 8.10.2 | Loom 1.7-SNAPSHOT | Fabric loader 0.19.2 / API 0.92.9+1.20.1; Forge 1.20.1-47.4.10 |
+| 1.21.1 | `trimmy-1.21.1-fabric-neoforge` | Fabric, NeoForge | 21 | 8.14.3 | Loom 1.11-SNAPSHOT | Fabric loader 0.16.0 / API 0.116.10+1.21.1; NeoForge 21.1.215 |
+| 26.1.2 | `trimmy-26.1.2-neoforge` | NeoForge | 25 | 9.2.0 | ModDevGradle 2.0.140 | NeoForge 26.1.2.93 |
+
+Tests use JUnit 4.13.2 (`junit:junit`). License: MIT.
+
+## Canonical source and lane generator
+
+- **`shared/`** is the canonical source of truth for the loader-neutral core and
+  the 28-test suite.
+- **`scripts/generate-lanes.py`** regenerates all five lane directories from
+  `shared/` plus templates in `scripts/templates/` and build/metadata templates:
+  - common sources + tests copied into each lane
+  - `TrimmyCommand.java` generated per MC version (Component/sendSuccess,
+    permission predicate, dimension identifier API)
+  - `WorldTarget.java` generated per MC version
+  - loader entries, `RegionCacheHandler` implementations, mixins/ATs, metadata,
+    Gradle wrapper/settings/build files
+- After editing anything under `shared/` or templates, run:
+
+  ```bash
+  python3 scripts/generate-lanes.py
+  ```
+
+  Review the generated diff and commit generated lane changes with the shared
+  change. Do not hand-edit generated copies without updating `shared/` or the
+  generator (unless the change is lane-specific loader glue and is also encoded in
+  the generator).
 
 ## Build and test
 
 ```bash
-./gradlew --no-daemon build test
-```
+# 1.18.2 / 1.19.2 / 1.20.1 lanes:
+cd trimmy-1.18.2-fabric-forge
+./gradlew --no-daemon :common:test :fabric:build :forge:build
+# outputs: fabric/build/libs/trimmy-1.18.2-fabric-<ver>.jar
+#          forge/build/libs/trimmy-1.18.2-forge-<ver>.jar
 
-Outputs:
+cd trimmy-1.21.1-fabric-neoforge
+./gradlew --no-daemon :common:test :fabric:build :neoforge:build
 
-```text
-build/libs/Trimmy-1.18.2-<version>.jar           # remapped Forge mod jar (release artifact)
-build/libs/Trimmy-1.18.2-<version>-sources.jar   # sources jar
-build/reports/tests/test/                        # HTML test report
+# 26.1.2 standalone lane:
+cd trimmy-26.1.2-neoforge
+./gradlew --no-daemon test build
 ```
 
 Useful commands:
 
 ```bash
-./gradlew --no-daemon test          # unit tests only
-./gradlew --no-daemon remapJar      # remapped mod jar only
-./gradlew --no-daemon clean build test
+./gradlew --no-daemon :common:test     # shared unit tests only
+./gradlew --no-daemon :fabric:build    # one loader module
+./gradlew --no-daemon :forge:remapJar  # remapped jar only
 ```
 
-> On a fresh machine the first Loom run downloads Minecraft/Forge and runs MCP
-> setup; it can take several minutes. CI uses `gradle/actions/setup-gradle@v4` for
-> caching. Builds and tests are expected to run in CI; keep local build read-only
-> checks light on shared hosts.
+> On a fresh machine the first Loom/ModDevGradle run downloads Minecraft/loader and
+> runs mapping setup; it can take minutes. CI uses `gradle/actions/setup-gradle@v4`
+> for caching. Builds and tests are expected to run in CI; keep local build checks
+> light on shared hosts.
+
+Outputs:
+
+```text
+<lane>/<loader>/build/libs/trimmy-<mc>-<loader>-<version>.jar           # release jar (Forge/Fabric/NeoForge 1.21.1)
+<lane>/build/libs/trimmy-26.1.2-neoforge-<version>.jar                  # 26.1.2 release jar
+*-sources.jar / *-dev-shadow.jar                                        # non-release artifacts (never upload)
+```
 
 ## Project conventions
 
@@ -48,30 +83,36 @@ Useful commands:
   source code, comments, or assets from Chunky, MCA Selector, claim mods, or any
   other project. Learning an on-disk format (field names, paths, binary layout) and
   writing an independent parser is fine; copy-paste is not.
-- **No third-party runtime libraries.** Use only Java 17 standard library,
-  Minecraft/Forge APIs, and libraries already provided by the Minecraft runtime
-  (e.g. Gson for JSON config/Flan parsing). Do not shade or bundle jars.
-- **Server-side only.** No client code, packets, screens, or assets. Forge metadata
-  must keep `displayTest="IGNORE_SERVER_VERSION"`; any future Fabric lane uses
+- **No third-party runtime libraries.** Use only the Java standard library,
+  Minecraft/loader APIs, and (Fabric lanes) Fabric API. JSON parsing is the original
+  `network.vonix.trimmy.data.Json`; NBT/region parsing is original Trimmy code. Do
+  not add shaded/JiJ jars.
+- **Server-side only.** No client code, packets, screens, or assets. Forge/NeoForge
+  metadata keeps `displayTest = "IGNORE_SERVER_VERSION"`; Fabric uses
   `"environment": "server"`.
 - **Fail-closed parsing.** Claim readers throw `IOException` on malformed data;
   region reader throws and TrimJob skips the region without writing. Never
   “best-effort” delete when claim data is unreadable.
-- **Pure core.** `trim/`, `data/`, `region/`, `TrimmyConfig` should stay free of
-  Minecraft imports so they can be reused by future loader/version lanes. Loader
-  glue belongs in `TrimmyMod`, `command/`, `platform/`.
-- **Style:** Java 17, 4-space indentation, `final` locals/parameters where
-  practical, braces on all blocks, english identifiers, no Lombok, no reflection
-  unless needed for loader integration.
+- **Pure core.** `shared/main/java/.../{data,region,trim}` and `TrimmyConfig` must
+  stay free of Minecraft imports. Only `platform/RegionCacheHandler` in shared
+  references `ServerLevel`; loader glue lives in loader modules and generated
+  `command/TrimmyCommand.java` / `platform/WorldTarget.java`.
+- **Style:** Java 17-compatible source (also compiles on 21/25 lanes), 4-space
+  indentation, `final` locals/parameters where practical, braces everywhere,
+  English identifiers, no Lombok, reflection only for the 26.1.2 cache-eviction
+  fallback (or genuinely needed loader glue).
 - **Counters/bytes:** keep `TRIMMY_*` field names and semantics stable; scripts
   parse them. Document any new field in [COMMANDS.md](COMMANDS.md).
 
 ## Source map
 
-See [ARCHITECTURE.md](ARCHITECTURE.md#source-layout) for the package map and
-[COMMANDS.md](COMMANDS.md) for command/output contracts.
+See [ARCHITECTURE.md](ARCHITECTURE.md#repository-and-source-layout) for the full
+lane/core layout and [COMMANDS.md](COMMANDS.md) for command/output contracts.
 
 ## Adding a claim provider
+
+Implement in `shared/main/java/network/vonix/trimmy/trim/`, add tests under
+`shared/test/java/...`, then regenerate lanes.
 
 1. Implement `network.vonix.trimmy.trim.ChunkClaims`:
 
@@ -86,80 +127,75 @@ See [ARCHITECTURE.md](ARCHITECTURE.md#source-layout) for the package map and
 
 2. Use a per-region `BitSet` map (`regionKey = (regionX << 32) | regionZ`, slot
    `(chunkX & 31) + (chunkZ & 31) * 32`) for fast lookup; parse files read-only from
-   disk; detect gzip/NBT/SNBT variants as needed; throw `IOException` on malformed
-   data.
+   disk; detect gzip/NBT/SNBT/JSON variants as needed; throw `IOException` on
+   malformed data.
 3. Wire into `ClaimIndex.load(...)` inside its own try/catch with a provider-name
-   prefix error, and include it in `providerSummary()`/status output (which
-   iterates `sources()` automatically).
-4. Add tests in `src/test/java/network/vonix/trimmy/trim/` for missing data,
-   malformed/truncated data, negative coordinates, multi-dimension filtering, and
-   realistic fixtures. Add a synthetic region fixture to `TrimJobTest` proving a
-   claimed chunk is kept.
-5. Update `docs/CLAIM-PROTECTION.md`, `docs/COMMANDS.md` (`TRIMMY_CLAIMS` field),
-   `README.md`, and `CHANGELOG.md`.
+   prefix error; `providerSummary()`/status iterate `sources()` automatically.
+4. Add tests for missing data, malformed/truncated data, negative coordinates,
+   multi-dimension filtering, realistic fixtures, and a synthetic region fixture in
+   `TrimJobTest` proving a claimed chunk is kept.
+5. Update `docs/CLAIM-PROTECTION.md`, `docs/COMMANDS.md` (`TRIMMY_CLAIMS` fields),
+   `README.md`, and `CHANGELOG.md`; regenerate lanes and run all lane CI.
 
 ## Porting to another loader or Minecraft version
 
-Recommended approach (matches Vonix’s multi-lane scaffold experience):
-
-1. **Split common vs loader glue** (if not already): keep the pure-Java core
-   (`trim/`, `data/`, `region/`, config) in a common source set and implement
-   loader-specific entrypoints/commands/platform hooks per lane. Vonix template
-   scaffolds live in `~/DEV/vonix-server-utilities/vonix_server_utils-<mc>-*-template/`.
-2. **Pick the lane toolchain:**
-   - 1.18.2 / 1.19.2 / 1.20.1: Loom 1.7-SNAPSHOT, Gradle 8.10.2, JDK 17; or keep the
-     1.18.2 Forge lane’s existing Gradle 7.4.2/Loom 0.12.0-SNAPSHOT stack when
-     extending that module.
-   - 1.21.1: Loom 1.11-SNAPSHOT, Gradle 8.14.3, Gradle JVM JDK 21 (compiled
-     release 21); Fabric/NeoForge.
-   - 26.1.2: separate NeoForge/ModDevGradle Java 25 lane.
-3. **Loader glue checklist:**
-   - Entrypoint + event registration (`RegisterCommandsEvent` etc.).
-   - Command tree: register `/trimmy` with permission level 4; adapt
-     `CommandSourceStack.sendSuccess` signature per MC version.
-   - `WorldTarget` paths: dimension storage folder (`DimensionType.getStorageFolder`
-     or loader API), world root for OPAC/FTB/ClaimChunk, config directory.
-   - Region-cache eviction: access transformer for Forge/NeoForge (field names
-     change across MC versions) or accessor mixin for Fabric; verify with a real
-     server save after trim.
-   - Metadata: server-only marker, license MIT, mod id `trimmy`, dependency ranges.
-4. **Re-verify claim formats per MC version.** Claim mods change paths/schemas
-   across versions (e.g. OPAC, FTB Chunks, Cadmus). Inspect the target version’s
-   source or generate real fixtures; add/adjust providers and tests. Add Cadmus
-   (1.19.4+) when porting to 1.19.4/1.20/1.21 lanes.
-5. **Test matrix:** unit tests + live dedicated server smoke test using
-   `docs/TESTING.md` procedure (including out-of-spawn persistence across restart).
-6. **CI:** build/test each lane, upload `Trimmy-<mc>-<loader>-<version>.jar`, and
-   publish per-lane GitHub release assets.
+1. Add an entry to `VERSIONS` in `scripts/generate-lanes.py` (MC version, loaders,
+   Java release, Loom/Gradle versions, loader versions, metadata ranges, Fabric
+   command callback style, pack format). For a new toolchain family (e.g. 26.x
+   ModDevGradle), add a `generate_*` function analogous to
+   `generate_neoforge_26_lane()`.
+2. Verify `TrimmyCommand` template replacements cover API changes:
+   - `CommandSourceStack.sendSuccess` (Component vs Supplier)
+   - `Component.literal` vs `TextComponent` (1.18.2)
+   - permission check API (pre-26 `hasPermission(4)`; 26 permission-set API)
+   - dimension key identifier (`location()` vs `identifier()`)
+   - world path API (`server.getWorldPath(LevelResource.ROOT)`)
+3. Implement region-cache eviction for the lane:
+   - Forge/NeoForge: access transformer field names (SRG for Forge ≤1.20.1;
+     official names on NeoForge 1.21.1) or reflection fallback for new NeoForge.
+   - Fabric: Mixin `@Accessor` interfaces + `trimmy.mixins.json`; verify Loom
+     generates/remaps the mixin refmap.
+4. Re-verify claim store paths/schemas for the target MC version and add real
+   fixtures; add new claim providers (e.g. Cadmus for 1.19.4+) as needed.
+5. Add a CI matrix cell in `.github/workflows/build.yml` and `release.yml` with the
+   lane directory, JDK, Gradle task, and artifact selection pattern.
+6. Run CI; download and inspect the jar metadata; run a live dedicated-server smoke
+   test using [TESTING.md](TESTING.md) (including out-of-spawn persistence).
 
 ## Release checklist
 
 1. Update version in:
-   - `build.gradle` (`version = "x.y.z"`)
-   - `src/main/java/network/vonix/trimmy/TrimmyMod.java` (`VERSION`)
+   - `scripts/generate-lanes.py` (`VERSION`), then run the generator
+   - `TrimmyCore.VERSION` in `shared/` (source of truth; generator copies)
    - `CHANGELOG.md` (new semver section)
-   - `docs/TEST-EVIDENCE.md` / docs references if release-specific
-2. Commit and push; wait for **GitHub Actions** `Build and Test Trimmy` to pass on
-   the exact commit.
-3. Download the CI artifact (`trimmy-forge-1.18.2`) into `artifacts/` and record
-   its SHA256.
-4. Inspect metadata inside the jar (`META-INF/mods.toml` version/license/displayTest,
-   `MANIFEST.MF`, `TrimmyMod.class` version string).
-5. Optionally run the live Forge 1.18.2 smoke test with that exact jar.
-6. Tag `v<version>` at the release commit and push the tag.
-7. Create GitHub release `v<version>` with the CI-built jar asset and release notes
-   pointing to `CHANGELOG.md` and `docs/TEST-EVIDENCE.md`.
-8. Re-download the release asset (e.g. `gh release download`) and verify its SHA256
-   matches the CI artifact; never upload a locally rebuilt jar for a release.
-9. For CurseForge: set project license MIT, environment Server, game version
-   1.18.2, loader Forge, upload the same verified jar, link repo/source and docs.
+   - docs release/matrix references (`README.md`, `docs/INDEX.md`,
+     `docs/TEST-EVIDENCE.md`, `docs/PUBLISHING.md`)
+2. Regenerate lanes, commit, push; wait for the **nine-lane** `Build and Test
+   Trimmy` workflow to pass on the exact commit.
+3. Download all nine CI artifacts; record SHA256 for each release jar:
+   `trimmy-1.18.2-fabric`, `trimmy-1.18.2-forge`, `trimmy-1.19.2-fabric`,
+   `trimmy-1.19.2-forge`, `trimmy-1.20.1-fabric`, `trimmy-1.20.1-forge`,
+   `trimmy-1.21.1-fabric`, `trimmy-1.21.1-neoforge`, `trimmy-26.1.2-neoforge`.
+4. Inspect metadata inside each jar (mods.toml/neoforge.mods.toml/fabric.mod.json
+   version/license/server-only markers; `TrimmyCore.class` version string; zero
+   nested `.jar` entries; no unexpected package prefixes).
+5. Optionally run the live Forge 1.18.2 smoke test with the exact lane jar.
+6. Tag `v<version>` at the release commit and push the tag. The tag-triggered
+   `Release Trimmy` workflow builds all nine lanes from the tag, selects one jar per
+   lane, publishes the GitHub release with nine assets + `SHA256SUMS`.
+7. Read back the release remotely: confirm nine assets, compare each asset SHA256
+   with the CI artifact and with `SHA256SUMS`; confirm tag commit == release target.
+8. For CurseForge/Modrinth: upload the matching lane jars to the project with Game
+   Versions 1.18.2/1.19.2/1.20.1/1.21.1/26.1.2 and loaders Forge/Fabric/NeoForge as
+   applicable; set Environment Server, License MIT; never upload a locally rebuilt
+   jar.
 
 ## Versioning
 
 Semantic versioning:
 
 - **MAJOR** — incompatible command/output/config changes or major behavior changes.
-- **MINOR** — new features (claim providers, commands, loaders/versions) in a
+- **MINOR** — new features (claim providers, loader lanes, commands) in a
   backward-compatible way.
 - **PATCH** — bug fixes, docs corrections, metadata-only changes.
 
@@ -172,7 +208,8 @@ Short imperative summary lines, e.g.:
 ```text
 Add FTB Chunks claim provider
 Fix dry-run progress percentage for empty worlds
-Release Trimmy 1.0.0
+Add VSU-style nine-lane matrix
+Release Trimmy 1.1.0
 ```
 
 Keep commits scoped; include tests with behavior changes; update docs alongside

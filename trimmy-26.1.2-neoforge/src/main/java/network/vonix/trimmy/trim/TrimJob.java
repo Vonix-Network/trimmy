@@ -200,12 +200,23 @@ public final class TrimJob {
     }
 
     private static RegionFileReader openRegion(final Path regionFile) {
-        try {
-            return new RegionFileReader(regionFile);
-        } catch (final IOException e) {
-            System.out.println("[Trimmy] Cannot open region " + regionFile.getFileName() + ": " + e.getMessage());
-            return null;
+        IOException lastError = null;
+        for (int attempt = 0; attempt < 10; ++attempt) {
+            try {
+                return new RegionFileReader(regionFile);
+            } catch (final IOException e) {
+                lastError = e;
+                try {
+                    Thread.sleep(250L);
+                } catch (final InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
         }
+        System.out.println("[Trimmy] Cannot open region " + regionFile.getFileName() + ": "
+                + (lastError == null ? "unknown error" : lastError.getMessage()));
+        return null;
     }
 
     private void applyPartialTrim(final Path regionFile, final Path poiPath, final Path entitiesPath,

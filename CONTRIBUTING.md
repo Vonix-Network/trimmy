@@ -2,7 +2,9 @@
 
 Thanks for considering a contribution! Trimmy is a server-side Minecraft world trim
 mod maintained by Vonix Network. It is released under the MIT license and must
-remain entirely original, clean-room code.
+remain entirely original, clean-room code. The repo covers nine VSU-style lanes
+(1.18.2/1.19.2/1.20.1 Fabric+Forge, 1.21.1 Fabric+NeoForge, 26.1.2 NeoForge)
+generated from `shared/`.
 
 ## Ways to contribute
 
@@ -27,8 +29,12 @@ For security issues, **do not open a public issue** — follow [SECURITY.md](SEC
 4. **Fail-closed and dry-run-first.** Never weaken claim fail-closed behavior,
    confirmation prompts, or dry-run guarantees. Destructive behavior changes need
    strong tests and safety documentation.
-5. **Tests required for behavior changes.** Run `./gradlew --no-daemon build test`
-   (CI runs the same). Add unit tests for new parsing/trim logic and update docs.
+5. **Tests required for behavior changes.** Run the lane tests (or let the 9-lane
+   CI run them): e.g. `cd trimmy-1.18.2-fabric-forge && ./gradlew --no-daemon
+   :common:test :fabric:build :forge:build`. Shared core changes must pass every
+   lane and be made in `shared/` then propagated with
+   `python3 scripts/generate-lanes.py` (review the generated lane diff). Add unit
+   tests for new parsing/trim logic and update docs.
 6. **Keep machine output stable.** `TRIMMY_STATUS`, `TRIMMY_CLAIMS`, `TRIMMY_SCAN`,
    `TRIMMY_SCAN_TOTAL`, `TRIMMY_RESULT` field names are a public contract for
    operators/scripts. Add fields rather than renaming/removing; document changes.
