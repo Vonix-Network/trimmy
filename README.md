@@ -164,7 +164,7 @@ Full documentation lives in [`docs/`](docs/INDEX.md):
 | [Safety & Operations](docs/SAFETY.md) | Backup/dry-run/confirm workflow, `save-off`, spawn area caveat, rollback, limits |
 | [Architecture](docs/ARCHITECTURE.md) | Multi-lane layout, loader glue, execution flow, threading, region engine, counters |
 | [Compatibility](docs/COMPATIBILITY.md) | Full 9-lane matrix, tested stack, claim mod versions, world format |
-| [Testing](docs/TESTING.md) | Test strategy, 28-test inventory, 9-lane CI matrix, live server protocol |
+| [Testing](docs/TESTING.md) | Test strategy, 29-test inventory, 9-lane CI matrix, live server protocol |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common errors, skipped regions, claim aborts, spawn regen, diagnostics |
 | [Development](docs/DEVELOPMENT.md) | Lane generator, toolchains, clean-room policy, adding loaders/versions, release checklist |
 | [Roadmap](docs/ROADMAP.md) | Completed lane matrix and future claim-provider/feature work |

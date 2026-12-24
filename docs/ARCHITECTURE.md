@@ -17,7 +17,7 @@ trimmy/
 │   │   ├── region/                        RegionFileReader, RegionHeader
 │   │   ├── trim/                          TrimJob, shapes, filters, claim readers
 │   │   └── platform/RegionCacheHandler.java
-│   └── test/java/network/vonix/trimmy/trim/  shared 28-test suite
+│   └── test/java/network/vonix/trimmy/trim/  shared 29-test suite
 ├── scripts/
 │   ├── generate-lanes.py                  generates every lane from shared/ + templates
 │   └── templates/                         TrimmyCommand.java.tmpl, WorldTarget.java.tmpl

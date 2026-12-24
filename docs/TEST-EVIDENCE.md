@@ -1,18 +1,42 @@
-# Test evidence — Trimmy 1.0.0 (Forge 1.18.2)
+# Test evidence — Trimmy 1.1.0 (9-lane matrix)
 
-## Automated tests (GitHub Actions, JDK 17)
+## Automated tests (GitHub Actions)
 
-Workflow: `.github/workflows/build.yml` — `./gradlew --no-daemon build test`
-(28 tests, all passing).
+Workflows: `.github/workflows/build.yml` (9-lane matrix on every push/PR) and
+`.github/workflows/release.yml` (tag-triggered 9-asset release).
+
+All **nine lanes** build and pass **29 unit tests** each (the shared suite under
+`shared/test/java/network/vonix/trimmy/trim/`, JUnit 4.13.2):
+
+| MC | Loader | JDK | Lane directory | Result |
+| --- | --- | --- | --- | --- |
+| 1.18.2 | Fabric | 17 | `trimmy-1.18.2-fabric-forge` | PASS |
+| 1.18.2 | Forge | 17 | `trimmy-1.18.2-fabric-forge` | PASS |
+| 1.19.2 | Fabric | 17 | `trimmy-1.19.2-fabric-forge` | PASS |
+| 1.19.2 | Forge | 17 | `trimmy-1.19.2-fabric-forge` | PASS |
+| 1.20.1 | Fabric | 17 | `trimmy-1.20.1-fabric-forge` | PASS |
+| 1.20.1 | Forge | 17 | `trimmy-1.20.1-fabric-forge` | PASS |
+| 1.21.1 | Fabric | 21 | `trimmy-1.21.1-fabric-neoforge` | PASS |
+| 1.21.1 | NeoForge | 21 | `trimmy-1.21.1-fabric-neoforge` | PASS |
+| 26.1.2 | NeoForge | 25 | `trimmy-26.1.2-neoforge` | PASS |
+
+Each lane uploads its release jar (`trimmy-<mc>-<loader>-1.1.0.jar`); verified
+metadata: Forge/NeoForge `license="MIT"`, `version="1.1.0"`,
+`displayTest="IGNORE_SERVER_VERSION"`; Fabric `"id":"trimmy"`,
+`"version":"1.1.0"`, `"license":"MIT"`, `"environment":"server"`. No nested `.jar`
+entries in any lane.
+
+### Unit test inventory (29 tests per lane)
 
 - `TrimOptionsTest` (5): default threshold 6000, `outside 6000 dry-run`,
   `inhabited=6000`, `inhabited=min..max`, `s/m/h/d` suffixes, invalid tokens.
-- `TrimJobTest` (6): dry-run leaves region bytes unchanged, inhabited filtering
+- `TrimJobTest` (7): dry-run leaves region bytes unchanged, inhabited filtering
   plus claim skip, POI cleanup on partial trim, whole-region + POI deletion,
   boundary `6000` deleted / `6001` kept, external `.mcc` accounting/deletion,
-  corrupt region skipped fail-safe.
+  corrupt region skipped fail-safe, **unpadded final region sector accepted**
+  (regression test for non-4KiB-aligned live region files).
 - `FlanClaimsTest` (3): subclaims, `!AdminClaims.json`, negative coordinates,
-  missing dir, malformed JSON fails closed.
+  missing dir, malformed JSON fails closed (original `data.Json` parser).
 - `OpenPartiesClaimsTest` (4): OPAC `player-claims/*.nbt` layout, gzip files,
   missing dir, malformed file fails closed, combined claim index.
 - `FtbChunksClaimsTest` (3): team `.snbt` per-dimension claims (quoted keys,
@@ -23,28 +47,24 @@ Workflow: `.github/workflows/build.yml` — `./gradlew --no-daemon build test`
   missing file empty, bad version / truncated file fails closed.
 - `SnbtParserTest` (3): compounds, lists, numbers with suffixes, typed arrays,
   quoted strings, trailing-content rejection.
-- `NbtReaderTest` (2): streaming root-long extraction / full tree parse, truncated and
-  invalid-root data fails closed.
+- `NbtReaderTest` (2): streaming root-long extraction / full tree parse, truncated
+  and invalid-root data fails closed.
 
-## Live Forge 1.18.2 server smoke test
+## Live Forge 1.18.2 server smoke test (1.1.0)
 
-Server: Forge 1.18.2-40.2.17, Java 17, mod `Trimmy-1.18.2-1.0.0.jar`, fresh
-vanilla 1.18.2 test world (`world/`) with 2025 spawn chunks across 4 regions and
-two synthetic out-of-spawn regions (`r.50.50`, `r.51.50`):
+Server: Forge 1.18.2-40.2.17, Java 17, lane jar
+`trimmy-1.18.2-forge-1.1.0.jar`, fresh vanilla 1.18.2 test world (`world/`) with
+2,025 spawn chunks across 4 regions and two synthetic out-of-spawn regions
+(`r.50.50`, `r.51.50`):
 
 - spawn chunk (1,1): Flan JSON claim
 - spawn chunk (2,1): OPAC `.nbt` claim
 - spawn chunk (3,1): `InhabitedTime = 7000` (kept)
 - spawn chunk (4,1): `InhabitedTime = 6000` (boundary, deleted)
-- `r.50.50` slots 0..7 = chunks (1600..1607, 1600):
-  - slot 0: low inhabited, unclaimed (deleted)
-  - slot 1: Flan claim (kept)
-  - slot 2: OPAC claim (kept)
-  - slot 3: FTB Chunks `.snbt` claim (kept)
-  - slot 4: ClaimChunk `.dat` claim (kept)
-  - slot 5: inhabited 7000 (kept)
-  - slot 6: inhabited 6000 boundary (deleted)
-  - slot 7: low inhabited 100 (deleted)
+- `r.50.50` slots 0..7 = chunks (1600..1607, 1600): slot0 low/unclaimed delete;
+  slot1 Flan keep; slot2 OPAC keep; slot3 FTB Chunks `.snbt` keep; slot4 ClaimChunk
+  `.dat` keep; slot5 inhabited 7000 keep; slot6 inhabited 6000 boundary delete;
+  slot7 inhabited 100 delete
 - `r.51.50`: two low-inhabited unclaimed chunks (whole region delete)
 
 Commands:
@@ -58,31 +78,41 @@ trimmy trim minecraft:overworld square 0 0 0 0 outside 6000
 trimmy confirm
 ```
 
-Observed:
+Observed (1.1.0 final run):
 
 - `TRIMMY_STATUS worlds=3 threshold_ticks=6000`
 - `TRIMMY_CLAIMS world=minecraft:overworld flan=2 opac=2 ftbchunks=1
   claimchunk=1 total=6`
 - Dry-run hashes unchanged (`DRY_RUN_UNCHANGED=True`):
   - `TRIMMY_SCAN world=minecraft:overworld chunks=2026
-    estimated_bytes=11288576 reclaimable_bytes=8486912 regions_scanned=6
+    estimated_bytes=11191412 reclaimable_bytes=8422516 regions_scanned=6
     whole_regions=4 kept_inhabited=2 skipped_claimed=6 skipped_regions=0
-    threshold_ticks=6000 elapsed_s=0.779`
-  - `TRIMMY_SCAN_TOTAL dimensions=3 chunks=2026 estimated_bytes=11288576
-    reclaimable_bytes=8486912 kept_inhabited=2 skipped_claimed=6
-    skipped_regions=0 threshold_ticks=6000 elapsed_s=0.824`
-- Confirmation prompt showed filter (`maximum inhabited time of 6000 ticks`) and
-  claim protection lines; `/trimmy confirm` ran the trim.
-- Trim: `Deleted 2026 chunks from minecraft:overworld in 0.621 seconds.`
-  `TRIMMY_RESULT ... deleted_chunks=2026 ... whole_regions=4 kept_inhabited=2
-  skipped_claimed=6 skipped_regions=0` (matches dry-run exactly).
-- Immediately after trim: `r.0.0.mca=4` (kept (0,0), Flan (1,1), OPAC (2,1),
-  high (3,1)), `r.50.50.mca=5` (kept Flan 1601, OPAC 1602, FTB 1603,
-  ClaimChunk 1604, high 1605; deleted 1600, 1606, 1607), `r.51.50.mca` gone.
-- After server stop and a second full restart: out-of-spawn `r.50.50.mca` stayed
-  at 5 chunks (claims + high inhabited preserved; boundary/low chunks gone),
-  `r.51.50.mca` stayed absent. Spawn-area chunks were restored/regenerated by
-  vanilla 1.18.2 spawn loading as expected.
+    threshold_ticks=6000 elapsed_s=0.670`
+  - `TRIMMY_SCAN_TOTAL dimensions=3 chunks=2026 estimated_bytes=11191412
+    reclaimable_bytes=8422516 kept_inhabited=2 skipped_claimed=6
+    skipped_regions=0 threshold_ticks=6000 elapsed_s=0.700`
+- Trim: `Deleted 2026 chunks from minecraft:overworld in 0.528 seconds.`;
+  `TRIMMY_RESULT world=minecraft:overworld deleted_chunks=2026
+  estimated_bytes=11191412 reclaimable_bytes=8422516 regions_scanned=6
+  whole_regions=4 kept_inhabited=2 skipped_claimed=6 skipped_regions=0
+  threshold_ticks=6000 elapsed_s=0.528` (matches dry-run exactly).
+- Immediately after trim: `r.0.0.mca=4` (kept shape (0,0), Flan (1,1), OPAC (2,1),
+  high (3,1)), `r.50.50.mca=5` (kept Flan 1601, OPAC 1602, FTB 1603, ClaimChunk
+  1604, high 1605; deleted 1600/1606/1607), `r.51.50.mca` gone.
+- After server stop: out-of-spawn `r.50.50.mca` still 5 chunks,
+  `r.51.50.mca` absent; spawn regions saved loaded chunks (394/405/409/423).
+- After second full restart: out-of-spawn `r.50.50.mca` stayed at 5 chunks (same
+  kept/deleted set); `r.51.50.mca` stayed absent. Spawn-area chunks were
+  restored/regenerated by vanilla 1.18.2 spawn loading (expected).
 
 Note: vanilla 1.18.2 spawn-loads a ~45x45 chunk area and regenerates missing
-chunks there on restart; out-of-spawn trimmed regions stay deleted.
+chunks there on restart; out-of-spawn trimmed regions stay deleted. The 1.1.0 live
+test also caught and fixed a validation bug with unpadded final region sectors
+(region files whose last sector is not 4 KiB padded while the server is running);
+subsequent runs report 0 skipped regions.
+
+## Other lanes
+
+The other eight lanes are CI-built and unit-tested with the shared suite but have
+not yet been live-server smoke-tested. This is stated in README/docs; per-lane live
+verification is tracked in `docs/ROADMAP.md`.

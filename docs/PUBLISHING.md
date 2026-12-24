@@ -25,7 +25,7 @@ workflow `Release Trimmy` attaches all nine + `SHA256SUMS`):
 1. Version bumped in `scripts/generate-lanes.py` (`VERSION`), `TrimmyCore.VERSION`,
    `CHANGELOG.md`; lanes regenerated (`python3 scripts/generate-lanes.py`).
 2. CI workflow `Build and Test Trimmy` green on the release commit (9 matrix cells,
-   each runs its lane tests — 28 tests per lane — and uploads one jar).
+   each runs its lane tests — 29 tests per lane — and uploads one jar).
 3. Download all nine `trimmy-<mc>-<loader>` artifacts and record SHA256 for each.
 4. Verify metadata in each jar:
 
