@@ -381,7 +381,7 @@ public final class FabricRegionCacheHandler implements RegionCacheHandler {{
     }}
 
     private static void evictRegionStorage(final RegionFileStorage storage) {{
-        final Long2ObjectLinkedOpenHashMap<RegionFile> cache = ((RegionFileStorageAccessor) storage).trimmyGetRegionCache();
+        final Long2ObjectLinkedOpenHashMap<RegionFile> cache = ((RegionFileStorageAccessor) (Object) storage).trimmyGetRegionCache();
         final ArrayList<RegionFile> cached = new ArrayList<>(cache.values());
         cache.clear();
         for (final RegionFile regionFile : cached) {{
@@ -888,11 +888,22 @@ def platform_build(kind: str, mc: str) -> str:
         meta_file = "META-INF/neoforge.mods.toml"
         extra = ""
     transform = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge"}[kind]
+    repos = ""
+    if kind == "neoforge":
+        repos = """repositories {
+    mavenCentral()
+    maven {
+        name = 'NeoForged'
+        url = 'https://maven.neoforged.net/releases'
+    }
+}
+
+"""
     return f'''plugins {{
     id 'com.gradleup.shadow'
 }}
 
-{extra}architectury {{
+{repos}{extra}architectury {{
     platformSetupLoomIde()
     {platform_fn}
 }}

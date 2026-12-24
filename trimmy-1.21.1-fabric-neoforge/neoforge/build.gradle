@@ -2,6 +2,14 @@ plugins {
     id 'com.gradleup.shadow'
 }
 
+repositories {
+    mavenCentral()
+    maven {
+        name = 'NeoForged'
+        url = 'https://maven.neoforged.net/releases'
+    }
+}
+
 architectury {
     platformSetupLoomIde()
     neoForge()
