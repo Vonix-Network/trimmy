@@ -19,7 +19,7 @@ contains the complete reference documentation. Start with the
 | Diagnose a failed command, skipped region, or claim abort | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 | Build, contribute, add a claim provider or port a loader | [DEVELOPMENT.md](DEVELOPMENT.md), [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | See future loaders, Minecraft versions and claim mods | [ROADMAP.md](ROADMAP.md) |
-| Publish Trimmy to CurseForge / Modrinth / GitHub Releases | [PUBLISHING.md](PUBLISHING.md) |
+| Publish Trimmy to CurseForge / Modrinth / GitHub Releases | [PUBLISHING.md](PUBLISHING.md), [CURSEFORGE.md](CURSEFORGE.md) |
 
 ## Project policies
 

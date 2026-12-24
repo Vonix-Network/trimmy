@@ -169,6 +169,7 @@ Full documentation lives in [`docs/`](docs/INDEX.md):
 | [Development](docs/DEVELOPMENT.md) | Lane generator, toolchains, clean-room policy, adding loaders/versions, release checklist |
 | [Roadmap](docs/ROADMAP.md) | Completed lane matrix and future claim-provider/feature work |
 | [Publishing](docs/PUBLISHING.md) | CurseForge/Modrinth/GitHub release metadata, 9-asset matrix checklist |
+| [CurseForge Kit](docs/CURSEFORGE.md) | Copy-paste project fields, full description, file metadata and changelog |
 | [Test Evidence](docs/TEST-EVIDENCE.md) | Recorded CI and live Forge 1.18.2 server evidence |
 
 Project policies: [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
