@@ -1,8 +1,6 @@
 package network.vonix.trimmy;
 
 import network.vonix.trimmy.data.Json;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,7 +14,6 @@ import java.util.Map;
  * is required at runtime.
  */
 public final class TrimmyConfig {
-    private static final Logger LOGGER = LoggerFactory.getLogger("trimmy");
 
     public int inhabitedTimeTicks = 6000;
     public int confirmTimeoutSeconds = 60;
@@ -51,7 +48,7 @@ public final class TrimmyConfig {
                 throw new IllegalArgumentException("config root must be a JSON object");
             }
         } catch (final IOException | RuntimeException e) {
-            LOGGER.warn("Could not read {}: {}; using defaults", file, e.getMessage());
+            TrimmyLog.warn("Could not read {}: {}; using defaults", file, e.getMessage());
             inhabitedTimeTicks = 6000;
             confirmTimeoutSeconds = 60;
             save();
@@ -86,7 +83,7 @@ public final class TrimmyConfig {
                     + "}\n";
             Files.writeString(file, json, StandardCharsets.UTF_8);
         } catch (final IOException e) {
-            LOGGER.warn("Could not write {}: {}", file, e.getMessage());
+            TrimmyLog.warn("Could not write {}: {}", file, e.getMessage());
         }
     }
 
