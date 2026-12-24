@@ -68,7 +68,7 @@ Useful commands:
 
 ## Source map
 
-See [ARCHITECTURE.md](docs/ARCHITECTURE.md#source-layout) for the package map and
+See [ARCHITECTURE.md](ARCHITECTURE.md#source-layout) for the package map and
 [COMMANDS.md](COMMANDS.md) for command/output contracts.
 
 ## Adding a claim provider
