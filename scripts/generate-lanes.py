@@ -656,14 +656,23 @@ public final class NeoForgeRegionCacheHandler implements RegionCacheHandler {
 '''
 
 
-def forge_entry_source(old_cache: bool = False) -> str:
+def forge_entry_source(mc: str = "1.18.2", old_cache: bool = False) -> str:
     handler = 'NoopRegionCacheHandler' if old_cache else 'ForgeRegionCacheHandler'
     extra_import = 'import network.vonix.trimmy.platform.NoopRegionCacheHandler;\n' if old_cache else ''
+    if mc == "1.16.5":
+        event_import = "import net.minecraftforge.fml.event.server.FMLServerStartingEvent;"
+        event_type = "FMLServerStartingEvent"
+    elif mc == "1.17.1":
+        event_import = "import net.minecraftforge.fmlserverevents.FMLServerStartingEvent;"
+        event_type = "FMLServerStartingEvent"
+    else:
+        event_import = "import net.minecraftforge.event.server.ServerStartingEvent;"
+        event_type = "ServerStartingEvent"
     return '''package network.vonix.trimmy.forge;
 
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.server.ServerStartingEvent;
+{event_import}
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLPaths;
