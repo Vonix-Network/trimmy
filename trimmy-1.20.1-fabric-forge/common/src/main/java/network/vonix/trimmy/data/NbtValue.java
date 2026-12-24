@@ -53,6 +53,17 @@ public final class NbtValue {
         return type == STRING;
     }
 
+    public boolean isLongArray() {
+        return type == LONG_ARRAY;
+    }
+
+    public long[] asLongArray() {
+        if (!(value instanceof long[])) {
+            throw new IllegalStateException("NBT tag is not a long array (type " + type + ")");
+        }
+        return ((long[]) value).clone();
+    }
+
     public Map<String, NbtValue> asCompound() {
         if (!(value instanceof Map)) {
             throw new IllegalStateException("NBT tag is not a compound (type " + type + ")");

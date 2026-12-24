@@ -9,9 +9,9 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Combined claim protection across all supported claim mods: Flan, Open Parties and
- * Claims, FTB Chunks and ClaimChunk. Any provider reporting a chunk as claimed blocks
- * deletion; any provider failing to read aborts the trim before a single chunk is touched.
+ * Combined claim protection across supported claim mods plus vanilla/Forge/NeoForge
+ * force-loaded chunks. Any provider reporting a chunk as claimed blocks deletion; any
+ * provider failing to read aborts the trim before a single chunk is touched.
  */
 public final class ClaimIndex implements ChunkClaims {
     public static final ClaimIndex EMPTY = new ClaimIndex(Collections.emptyList());
@@ -31,7 +31,7 @@ public final class ClaimIndex implements ChunkClaims {
      */
     public static ClaimIndex load(final Path worldDirectory, final Path dimensionDirectory,
                                   final String dimensionId) throws IOException {
-        final List<ChunkClaims> loaded = new ArrayList<>(4);
+        final List<ChunkClaims> loaded = new ArrayList<>(6);
         try {
             loaded.add(FlanClaims.loadDirectory(
                     dimensionDirectory == null ? null : dimensionDirectory.resolve("data").resolve("claims")));
@@ -65,6 +65,16 @@ public final class ClaimIndex implements ChunkClaims {
                     dimensionId));
         } catch (final IOException e) {
             throw new IOException("ClaimChunk: " + describe(e), e);
+        }
+        try {
+            loaded.add(CadmusClaims.load(dimensionDirectory));
+        } catch (final IOException e) {
+            throw new IOException("Cadmus: " + describe(e), e);
+        }
+        try {
+            loaded.add(ForcedChunksClaims.load(dimensionDirectory));
+        } catch (final IOException e) {
+            throw new IOException("Force-loaded chunks: " + describe(e), e);
         }
         return new ClaimIndex(Collections.unmodifiableList(loaded));
     }
@@ -101,7 +111,7 @@ public final class ClaimIndex implements ChunkClaims {
         return total;
     }
 
-    /** Stable machine-readable provider summary, e.g. {@code flan=1 opac=2 ftbchunks=3 claimchunk=4}. */
+    /** Stable machine-readable provider summary, e.g. {@code flan=1 opac=2 ...}. */
     public String providerSummary() {
         final StringBuilder builder = new StringBuilder();
         for (final ChunkClaims source : sources) {
