@@ -2,6 +2,13 @@
 
 All notable changes to Trimmy are documented here. Versioning follows semver.
 
+## [Unreleased]
+
+### Documentation
+- Expanded repository documentation (`docs/`), contribution/security/support
+  policies, issue and pull-request templates, editor/git attributes.
+- Added CurseForge/Modrinth publishing checklist.
+
 ## [1.0.0] — 2026-12-23
 
 First public CurseForge release (Forge 1.18.2, server-side only, MIT).

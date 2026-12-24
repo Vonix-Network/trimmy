@@ -1,0 +1,78 @@
+name: Bug report
+description: Report a problem with Trimmy (not for security vulnerabilities)
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. **Do not report security vulnerabilities here** — see SECURITY.md.
+        Read docs/TROUBLESHOOTING.md first and include logs/commands below.
+  - type: input
+    id: trimmy-version
+    attributes:
+      label: Trimmy version
+      description: Release tag or `/trimmy` output
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: mc-forge-java
+    attributes:
+      label: Minecraft / Forge / Java
+      placeholder: "1.18.2 / Forge 40.2.17 / Java 17.0.x"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Server OS / panel
+      placeholder: "Ubuntu 24.04 / Pterodactyl"
+    validations:
+      required: false
+  - type: textarea
+    id: claim-mods
+    attributes:
+      label: Claim mods installed and versions
+      description: Flan / Open Parties and Claims / FTB Chunks / ClaimChunk / other
+      placeholder: "Flan 1.11.9, OPAC 0.34.1"
+    validations:
+      required: false
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the bug, expected vs actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: commands-config
+    attributes:
+      label: Commands and config
+      description: Exact commands run and config/trimmy.json contents
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant server log lines
+      description: Include [Trimmy]/TRIMMY_* lines, Cannot open region / Skipped unreadable region, stacktraces
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and read docs/TROUBLESHOOTING.md
+          required: true
+        - label: I did not include secrets, tokens, or private player data
+          required: true
+        - label: This is not a security vulnerability (those go through SECURITY.md)
+          required: true

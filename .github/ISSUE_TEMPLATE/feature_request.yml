@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest a feature, claim provider, or loader/version port
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check docs/ROADMAP.md first — many loader/version/claim providers are already planned.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do and why?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the command/feature/claim mod/loader/version support you want
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Target MC version / loader / claim mod
+      placeholder: "1.21.1 NeoForge / Cadmus / new filter"
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety considerations
+      options:
+        - label: This preserves the dry-run-first and fail-closed claim protection guarantees
+          required: true
