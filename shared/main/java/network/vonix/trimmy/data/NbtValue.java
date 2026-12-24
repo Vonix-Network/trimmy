@@ -120,14 +120,14 @@ public final class NbtValue {
     }
 
     static NbtValue of(final int type, final Object value) {
-        if (type == BYTE_ARRAY && value instanceof byte[] bytes) {
-            return new NbtValue(type, bytes.clone());
+        if (type == BYTE_ARRAY && value instanceof byte[]) {
+            return new NbtValue(type, ((byte[]) value).clone());
         }
-        if (type == INT_ARRAY && value instanceof int[] ints) {
-            return new NbtValue(type, ints.clone());
+        if (type == INT_ARRAY && value instanceof int[]) {
+            return new NbtValue(type, ((int[]) value).clone());
         }
-        if (type == LONG_ARRAY && value instanceof long[] longs) {
-            return new NbtValue(type, longs.clone());
+        if (type == LONG_ARRAY && value instanceof long[]) {
+            return new NbtValue(type, ((long[]) value).clone());
         }
         if (type == COMPOUND) {
             @SuppressWarnings("unchecked")

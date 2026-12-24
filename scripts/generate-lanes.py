@@ -683,11 +683,11 @@ public final class TrimmyForge {
     }
 
     @SubscribeEvent
-    public void onServerStarting(final ServerStartingEvent event) {
+    public void onServerStarting(final {event_type} event) {
         TrimmyCore.onServerStarting();
     }
 }
-'''.replace('{extra_import}', extra_import).replace('{handler}', handler)
+'''.replace('{extra_import}', extra_import).replace('{handler}', handler).replace('{event_import}', event_import).replace('{event_type}', event_type)
 
 NEOFORGE_1211_ENTRY_SOURCE = '''package network.vonix.trimmy.neoforge;
 
@@ -1049,7 +1049,7 @@ def generate_architectury_lane(v: dict):
         write(forge / "src/main/resources/META-INF/mods.toml", forge_mods_toml(v))
         write(forge / "src/main/resources/pack.mcmeta",
               '{\n  "pack": {\n    "description": "Trimmy resources",\n    "pack_format": %d\n  }\n}\n' % v["pack_format"])
-        write(forge / "src/main/java/network/vonix/trimmy/forge/TrimmyForge.java", forge_entry_source(bool(v.get("old_cache"))))
+        write(forge / "src/main/java/network/vonix/trimmy/forge/TrimmyForge.java", forge_entry_source(v["mc"], bool(v.get("old_cache"))))
         if not v.get("old_cache"):
             write(forge / "src/main/resources/META-INF/accesstransformer.cfg", FORGE_AT_SRG)
             write(forge / "src/main/java/network/vonix/trimmy/forge/ForgeRegionCacheHandler.java", FORGE_HANDLER_SOURCE)
