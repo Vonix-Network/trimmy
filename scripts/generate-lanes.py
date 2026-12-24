@@ -824,18 +824,18 @@ allprojects {{
 }}
 
 subprojects {{
+    repositories {{
+        mavenCentral()
+        maven {{ url = 'https://libraries.minecraft.net/' }}
+        maven {{ url = 'https://maven.fabricmc.net/' }}
+    }}
+
     apply plugin: 'dev.architectury.loom'
     apply plugin: 'architectury-plugin'
     apply plugin: 'maven-publish'
 
     base {{
         archivesName = "trimmy-${{rootProject.minecraft_version}}-${{project.name}}"
-    }}
-
-    repositories {{
-        mavenCentral()
-        maven {{ url = 'https://libraries.minecraft.net/' }}
-        maven {{ url = 'https://maven.fabricmc.net/' }}
     }}
 
     loom {{
