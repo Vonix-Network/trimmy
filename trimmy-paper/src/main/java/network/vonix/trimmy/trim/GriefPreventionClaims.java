@@ -135,6 +135,10 @@ public final class GriefPreventionClaims implements ChunkClaims {
         return claimCount;
     }
 
+    public boolean isEmpty() {
+        return claimCount == 0;
+    }
+
     private static long regionKey(final int regionX, final int regionZ) {
         return ((long) regionX << 32) | (regionZ & 0xFFFFFFFFL);
     }

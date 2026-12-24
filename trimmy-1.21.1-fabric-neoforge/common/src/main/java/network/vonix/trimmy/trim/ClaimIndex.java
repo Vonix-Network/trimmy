@@ -83,6 +83,13 @@ public final class ClaimIndex implements ChunkClaims {
         return new ClaimIndex(Arrays.asList(sources));
     }
 
+    /** Combines already-loaded claim sources into one index (used by the Paper plugin). */
+    public static ClaimIndex combine(final List<ChunkClaims> sources) {
+        return sources == null || sources.isEmpty()
+                ? EMPTY
+                : new ClaimIndex(Collections.unmodifiableList(new ArrayList<>(sources)));
+    }
+
     public List<ChunkClaims> sources() {
         return sources;
     }
