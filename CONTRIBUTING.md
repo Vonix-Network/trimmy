@@ -29,7 +29,7 @@ For security issues, **do not open a public issue** — follow [SECURITY.md](SEC
 4. **Fail-closed and dry-run-first.** Never weaken claim fail-closed behavior,
    confirmation prompts, or dry-run guarantees. Destructive behavior changes need
    strong tests and safety documentation.
-5. **Tests required for behavior changes.** Run the lane tests (or let the 10-lane
+5. **Tests required for behavior changes.** Run the lane tests (or let the 14-lane
    CI run them): e.g. `cd trimmy-1.18.2-fabric-forge && ./gradlew --no-daemon
    :common:test :fabric:build :forge:build`. Shared core changes must pass every
    lane and be made in `shared/` then propagated with
@@ -66,7 +66,7 @@ Read [docs/CLAIM-PROTECTION.md](docs/CLAIM-PROTECTION.md) and follow the checkli
 - Add fixtures/tests under `shared/test/java/...` (missing dir, malformed, negative
   coords, multi-dimension, claimed chunk preserved by `TrimJobTest`).
 - Run `python3 scripts/generate-lanes.py`, update docs (`CLAIM-PROTECTION`,
-  `COMMANDS`, `README`, `CHANGELOG`), and ensure the ten-lane CI passes.
+  `COMMANDS`, `README`, `CHANGELOG`), and ensure the fourteen-lane CI passes.
 
 ## Porting to another loader/version
 

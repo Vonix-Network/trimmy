@@ -7,11 +7,11 @@ claimed chunk safe. No world download, no client mod, no external services.
 [![Build and Test](https://github.com/Vonix-Network/trimmy/actions/workflows/build.yml/badge.svg)](https://github.com/Vonix-Network/trimmy/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/Vonix-Network/trimmy)](https://github.com/Vonix-Network/trimmy/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Minecraft](https://img.shields.io/badge/Minecraft-1.18.2%20%E2%80%93%2026.1.2-62B47A.png)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5%20%E2%80%93%2026.1.2-62B47A.png)
 
-> **Current release:** 1.2.0 — all ten VSU-style instance lanes plus a
-> **Paper/Spigot plugin** lane built by CI: 1.18.2/1.19.2/1.20.1 Fabric + Forge,
-> 1.21.1 Fabric + NeoForge, 26.1.2 NeoForge, and Paper/Spigot 1.18.2–1.21.x.
+> **Current release:** 1.3.0 — all fourteen lanes built by CI: **1.16.5/1.17.1/
+> 1.18.2/1.19.2/1.20.1 Fabric + Forge**, 1.21.1 Fabric + NeoForge, 26.1.2
+> NeoForge, and the **Paper/Spigot plugin** (1.18.2–1.21.x).
 
 ---
 
@@ -19,13 +19,15 @@ claimed chunk safe. No world download, no client mod, no external services.
 
 | Minecraft | Forge | NeoForge | Fabric | Java | Jar pattern |
 | --- | --- | --- | --- | --- | --- |
-| 1.18.2 | ✅ | — | ✅ | 17 | `trimmy-1.18.2-<loader>-1.2.0.jar` |
-| 1.19.2 | ✅ | — | ✅ | 17 | `trimmy-1.19.2-<loader>-1.2.0.jar` |
-| 1.20.1 | ✅ | — | ✅ | 17 | `trimmy-1.20.1-<loader>-1.2.0.jar` |
-| 1.21.1 | — | ✅ | ✅ | 21 | `trimmy-1.21.1-<loader>-1.2.0.jar` |
-| 26.1.2 | — | ✅ | — | 25 | `trimmy-26.1.2-neoforge-1.2.0.jar` |
+| 1.16.5 | ✅ 36.2.x | — | ✅ loader 0.15.11 / API 0.42.0+1.16 | 11+ | `trimmy-1.16.5-<loader>-1.3.0.jar` |
+| 1.17.1 | ✅ 37.1.x | — | ✅ loader 0.19.2 / API 0.46.1+1.17 | 17 | `trimmy-1.17.1-<loader>-1.3.0.jar` |
+| 1.18.2 | ✅ | — | ✅ | 17 | `trimmy-1.18.2-<loader>-1.3.0.jar` |
+| 1.19.2 | ✅ | — | ✅ | 17 | `trimmy-1.19.2-<loader>-1.3.0.jar` |
+| 1.20.1 | ✅ | — | ✅ | 17 | `trimmy-1.20.1-<loader>-1.3.0.jar` |
+| 1.21.1 | — | ✅ | ✅ | 21 | `trimmy-1.21.1-<loader>-1.3.0.jar` |
+| 26.1.2 | — | ✅ | — | 25 | `trimmy-26.1.2-neoforge-1.3.0.jar` |
 
-**Paper / Spigot plugin:** `trimmy-paper-1.2.0.jar` — one Bukkit plugin jar for
+**Paper / Spigot plugin:** `trimmy-paper-1.3.0.jar` — one Bukkit plugin jar for
 Paper/Spigot servers on Minecraft 1.18.2–1.21.x (compiled against Bukkit 1.18.2 API,
 Java 17). Install in `plugins/`, configure `plugins/Trimmy/trimmy.json`, and use
 Bukkit world names (`world`, `world_nether`, `world_the_end`, `all`) or dimension
@@ -33,6 +35,12 @@ aliases (`minecraft:overworld`, `minecraft:the_nether`, `minecraft:the_end`).
 
 **Quilt:** use the matching Fabric jar with Quilted Fabric API; no separate Quilt
 build is required.
+
+**Pre-1.18 lanes (1.16.5/1.17.1):** chunks store `InhabitedTime` inside the root
+`Level` compound; Trimmy's NBT reader supports both pre-1.18 and 1.18+ layouts.
+These lanes use a no-op region-cache handler, so **restart the server immediately
+after a real trim**. 1.16.5 is compiled for Java 11 (`Level`-nested NBT, no slf4j
+requirement); 1.17.1 targets Java 17.
 
 Every lane is **server-side only**: clients do not need Trimmy. Fabric lanes depend
 on Fabric API for command registration; Forge/NeoForge lanes have no extra mod
@@ -78,10 +86,10 @@ server itself**:
 
 1. Pick the jar matching your server's Minecraft version and loader from
    [GitHub Releases](https://github.com/Vonix-Network/trimmy/releases/latest)
-   (e.g. `trimmy-1.18.2-forge-1.2.0.jar` for Claws of Berk or
-   `trimmy-1.21.1-neoforge-1.2.0.jar` for the Vonix NeoForge 1.21.1 servers).
+   (e.g. `trimmy-1.18.2-forge-1.3.0.jar` for Claws of Berk or
+   `trimmy-1.21.1-neoforge-1.3.0.jar` for the Vonix NeoForge 1.21.1 servers).
 2. Drop it into the server's `mods/` folder (Fabric servers also need Fabric API).
-   For Paper/Spigot, place `trimmy-paper-1.2.0.jar` in `plugins/` instead.
+   For Paper/Spigot, place `trimmy-paper-1.3.0.jar` in `plugins/` instead.
 3. Restart the server. Trimmy creates `config/trimmy.json` (mods) or
    `plugins/Trimmy/trimmy.json` (Paper) with safe defaults.
 4. From the server console (no leading slash), flush and scan:
@@ -185,12 +193,12 @@ Full documentation lives in [`docs/`](docs/INDEX.md):
 | [Configuration](docs/CONFIGURATION.md) | `trimmy.json` fields, defaults, validation, reload semantics |
 | [Safety & Operations](docs/SAFETY.md) | Backup/dry-run/confirm workflow, `save-off`, spawn area caveat, rollback, limits |
 | [Architecture](docs/ARCHITECTURE.md) | Multi-lane layout, loader glue, execution flow, threading, region engine, counters |
-| [Compatibility](docs/COMPATIBILITY.md) | Full 10-lane matrix, tested stack, claim mod versions, world format |
-| [Testing](docs/TESTING.md) | Test strategy, 36-test inventory, 10-lane CI matrix, live server protocol |
+| [Compatibility](docs/COMPATIBILITY.md) | Full 14-lane matrix, tested stack, claim mod versions, world format |
+| [Testing](docs/TESTING.md) | Test strategy, 37-test inventory, 14-lane CI matrix, live server protocol |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common errors, skipped regions, claim aborts, spawn regen, diagnostics |
 | [Development](docs/DEVELOPMENT.md) | Lane generator, toolchains, clean-room policy, adding loaders/versions, release checklist |
 | [Roadmap](docs/ROADMAP.md) | Completed lane matrix and future claim-provider/feature work |
-| [Publishing](docs/PUBLISHING.md) | CurseForge/Modrinth/GitHub release metadata, 10-asset matrix checklist |
+| [Publishing](docs/PUBLISHING.md) | CurseForge/Modrinth/GitHub release metadata, 14-asset matrix checklist |
 | [CurseForge Kit](docs/CURSEFORGE.md) | Copy-paste project fields, full description, file metadata and changelog |
 | [Test Evidence](docs/TEST-EVIDENCE.md) | Recorded CI and live Forge 1.18.2 server evidence |
 
@@ -222,6 +230,8 @@ trimmy/
 ├── shared/                        canonical loader-neutral Java core + tests
 ├── scripts/generate-lanes.py      generates every mod lane from shared/ + templates
 ├── scripts/generate-paper.py      generates the Paper/Spigot plugin lane from shared/
+├── trimmy-1.16.5-fabric-forge/    common/ + fabric/ + forge/ (Java 11 target, no-op cache eviction)
+├── trimmy-1.17.1-fabric-forge/    common/ + fabric/ + forge/ (no-op cache eviction)
 ├── trimmy-1.18.2-fabric-forge/    common/ + fabric/ + forge/
 ├── trimmy-1.19.2-fabric-forge/    common/ + fabric/ + forge/
 ├── trimmy-1.20.1-fabric-forge/    common/ + fabric/ + forge/
@@ -229,16 +239,18 @@ trimmy/
 ├── trimmy-26.1.2-neoforge/        standalone NeoForge/ModDevGradle lane
 ├── trimmy-paper/                  standalone Paper/Spigot plugin lane (Bukkit API)
 ├── docs/                          full documentation
-└── .github/workflows/             build.yml (10-lane CI) + release.yml (10-asset release)
+└── .github/workflows/             build.yml (14-lane CI) + release.yml (14-asset release)
 ```
 
 ## Build
 
-Each lane is an independent Gradle project with its own wrapper; CI builds all ten
+Each lane is an independent Gradle project with its own wrapper; CI builds all fourteen
 lanes with JDK 17 (1.18–1.20), JDK 21 (1.21.1) and JDK 25 (26.1.2):
 
 ```bash
 # Architectury lane examples:
+cd trimmy-1.16.5-fabric-forge && ./gradlew --no-daemon :common:test :fabric:build :forge:build
+cd trimmy-1.17.1-fabric-forge && ./gradlew --no-daemon :common:test :fabric:build :forge:build
 cd trimmy-1.18.2-fabric-forge && ./gradlew --no-daemon :common:test :fabric:build :forge:build
 cd trimmy-1.21.1-fabric-neoforge && ./gradlew --no-daemon :common:test :fabric:build :neoforge:build
 # Standalone 26.1.2 lane:

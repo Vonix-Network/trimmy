@@ -1,7 +1,7 @@
 # Architecture
 
-Trimmy is a multi-lane Minecraft server mod (VSU-style repository: five Minecraft
-version projects covering nine mod loader cells, plus a Paper/Spigot plugin project)
+Trimmy is a multi-lane Minecraft server mod (VSU-style repository: seven Minecraft
+version projects covering thirteen mod loader cells, plus a Paper/Spigot plugin project)
 with a loader-neutral trim core. This document describes the repository/source
 layout, loader glue, execution flow, threading model, region/NBT engine, byte
 accounting, and extension points.
@@ -18,18 +18,20 @@ trimmy/
 │   │   ├── region/                        RegionFileReader, RegionHeader
 │   │   ├── trim/                          TrimJob, shapes, filters, claim readers
 │   │   └── platform/RegionCacheHandler.java
-│   └── test/java/network/vonix/trimmy/trim/  shared 36-test suite
+│   └── test/java/network/vonix/trimmy/trim/  shared 37-test suite
 ├── scripts/
 │   ├── generate-lanes.py                  generates every mod lane from shared/ + templates
 │   ├── generate-paper.py                  generates the Paper/Spigot lane from shared/
 │   └── templates/                         TrimmyCommand.java.tmpl, WorldTarget.java.tmpl
+├── trimmy-1.16.5-fabric-forge/    common/ + fabric/ + forge/
+├── trimmy-1.17.1-fabric-forge/    common/ + fabric/ + forge/
 ├── trimmy-1.18.2-fabric-forge/    common/ + fabric/ + forge/
 ├── trimmy-1.19.2-fabric-forge/    common/ + fabric/ + forge/
 ├── trimmy-1.20.1-fabric-forge/    common/ + fabric/ + forge/
 ├── trimmy-1.21.1-fabric-neoforge/ common/ + fabric/ + neoforge/
 ├── trimmy-26.1.2-neoforge/        standalone NeoForge/ModDevGradle project
 ├── trimmy-paper/                  standalone Paper/Spigot plugin (Bukkit API 1.18.2)
-└── .github/workflows/             build.yml (10-lane CI) + release.yml (10-asset release)
+└── .github/workflows/             build.yml (14-lane CI) + release.yml (14-asset release)
 ```
 
 Each generated lane contains the shared core plus version-specific files:

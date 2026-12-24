@@ -8,6 +8,8 @@ version with shared `common/` code plus loader modules (`fabric/`, `forge/`, or
 
 | MC | Lane directory | Loaders | Java | Gradle | Loom / plugin | Loader versions |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1.16.5 | `trimmy-1.16.5-fabric-forge` | Fabric, Forge | 11 (CI JDK 17) | 8.10.2 | Loom 1.7-SNAPSHOT | Fabric loader 0.15.11 / API 0.42.0+1.16; Forge 1.16.5-36.2.42 (no-op cache eviction) |
+| 1.17.1 | `trimmy-1.17.1-fabric-forge` | Fabric, Forge | 17 | 8.10.2 | Loom 1.7-SNAPSHOT | Fabric loader 0.19.2 / API 0.46.1+1.17; Forge 1.17.1-37.1.1 (no-op cache eviction) |
 | 1.18.2 | `trimmy-1.18.2-fabric-forge` | Fabric, Forge | 17 | 8.10.2 | Architectury Loom 1.7-SNAPSHOT | Fabric loader 0.19.2 / API 0.77.0+1.18.2; Forge 1.18.2-40.3.11 |
 | 1.19.2 | `trimmy-1.19.2-fabric-forge` | Fabric, Forge | 17 | 8.10.2 | Loom 1.7-SNAPSHOT | Fabric loader 0.19.2 / API 0.77.0+1.19.2; Forge 1.19.2-43.5.1 |
 | 1.20.1 | `trimmy-1.20.1-fabric-forge` | Fabric, Forge | 17 | 8.10.2 | Loom 1.7-SNAPSHOT | Fabric loader 0.19.2 / API 0.92.9+1.20.1; Forge 1.20.1-47.4.10 |
@@ -19,7 +21,7 @@ Tests use JUnit 4.13.2 (`junit:junit`). License: MIT.
 ## Canonical source and lane generator
 
 - **`shared/`** is the canonical source of truth for the loader-neutral core and
-  the 36-test suite.
+  the 37-test suite.
 - **`scripts/generate-lanes.py`** regenerates all five lane directories from
   `shared/` plus templates in `scripts/templates/` and build/metadata templates:
   - common sources + tests copied into each lane
@@ -44,6 +46,10 @@ Tests use JUnit 4.13.2 (`junit:junit`). License: MIT.
 
 ```bash
 # 1.18.2 / 1.19.2 / 1.20.1 lanes:
+cd trimmy-1.16.5-fabric-forge
+./gradlew --no-daemon :common:test :fabric:build :forge:build
+cd trimmy-1.17.1-fabric-forge
+./gradlew --no-daemon :common:test :fabric:build :forge:build
 cd trimmy-1.18.2-fabric-forge
 ./gradlew --no-daemon :common:test :fabric:build :forge:build
 # outputs: fabric/build/libs/trimmy-1.18.2-fabric-<ver>.jar
@@ -194,21 +200,23 @@ Implement in `shared/main/java/network/vonix/trimmy/trim/`, add tests under
    - `CHANGELOG.md` (new semver section)
    - docs release/matrix references (`README.md`, `docs/INDEX.md`,
      `docs/TEST-EVIDENCE.md`, `docs/PUBLISHING.md`)
-2. Regenerate lanes, commit, push; wait for the **ten-lane** `Build and Test
+2. Regenerate lanes, commit, push; wait for the **fourteen-lane** `Build and Test
    Trimmy` workflow to pass on the exact commit.
-3. Download all ten CI artifacts; record SHA256 for each release jar:
-   `trimmy-1.18.2-fabric`, `trimmy-1.18.2-forge`, `trimmy-1.19.2-fabric`,
-   `trimmy-1.19.2-forge`, `trimmy-1.20.1-fabric`, `trimmy-1.20.1-forge`,
-   `trimmy-1.21.1-fabric`, `trimmy-1.21.1-neoforge`, `trimmy-26.1.2-neoforge`.
+3. Download all fourteen CI artifacts; record SHA256 for each release jar:
+   `trimmy-1.16.5-fabric`, `trimmy-1.16.5-forge`, `trimmy-1.17.1-fabric`,
+   `trimmy-1.17.1-forge`, `trimmy-1.18.2-fabric`, `trimmy-1.18.2-forge`,
+   `trimmy-1.19.2-fabric`, `trimmy-1.19.2-forge`, `trimmy-1.20.1-fabric`,
+   `trimmy-1.20.1-forge`, `trimmy-1.21.1-fabric`, `trimmy-1.21.1-neoforge`,
+   `trimmy-26.1.2-neoforge`, `trimmy-paper`.
 4. Inspect metadata inside each jar (mods.toml/neoforge.mods.toml/fabric.mod.json
    version/license/server-only markers; `TrimmyCore.class` version string; zero
    nested `.jar` entries; no unexpected package prefixes).
 5. Optionally run the live Forge 1.18.2 smoke test with the exact lane jar.
 6. Tag `v<version>` at the release commit and push the tag. The tag-triggered
-   `Release Trimmy` workflow builds all ten lanes from the tag, selects one jar per
-   lane (including `trimmy-paper-1.2.0.jar`), publishes the GitHub release with ten
+   `Release Trimmy` workflow builds all fourteen lanes from the tag, selects one jar per
+   lane (including `trimmy-paper-1.3.0.jar`), publishes the GitHub release with ten
    assets + `SHA256SUMS`.
-7. Read back the release remotely: confirm ten assets, compare each asset SHA256
+7. Read back the release remotely: confirm fourteen assets, compare each asset SHA256
    with the CI artifact and with `SHA256SUMS`; confirm tag commit == release target.
 8. For CurseForge/Modrinth: upload the matching lane jars to the project with Game
    Versions 1.18.2/1.19.2/1.20.1/1.21.1/26.1.2 and loaders Forge/Fabric/NeoForge as
@@ -233,8 +241,8 @@ Short imperative summary lines, e.g.:
 ```text
 Add FTB Chunks claim provider
 Fix dry-run progress percentage for empty worlds
-Add VSU-style ten-lane matrix
-Release Trimmy 1.2.0
+Add VSU-style fourteen-lane matrix
+Release Trimmy 1.3.0
 ```
 
 Keep commits scoped; include tests with behavior changes; update docs alongside

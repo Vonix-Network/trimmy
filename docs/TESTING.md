@@ -1,7 +1,7 @@
 # Testing
 
-Trimmy is tested at three levels: the shared 36-test unit suite on every lane,
-GitHub Actions building/testing all ten Minecraft/loader lanes, and a live dedicated
+Trimmy is tested at three levels: the shared 37-test unit suite on every lane,
+GitHub Actions building/testing all fourteen Minecraft/loader lanes, and a live dedicated
 Forge 1.18.2 server smoke test on a synthetic world containing all four claim
 provider formats. Recorded evidence for the current release is in
 [TEST-EVIDENCE.md](TEST-EVIDENCE.md).
@@ -9,12 +9,16 @@ provider formats. Recorded evidence for the current release is in
 ## Automated tests (CI)
 
 Workflow: `.github/workflows/build.yml` (build/test) and
-`.github/workflows/release.yml` (tag-triggered ten-asset release).
+`.github/workflows/release.yml` (tag-triggered fourteen-asset release).
 
-Ten matrix cells:
+Fourteen matrix cells:
 
 | MC | Loader | JDK | Gradle task (in lane dir) |
 | --- | --- | --- | --- |
+| 1.16.5 | Fabric | 17 | `./gradlew --no-daemon :common:test :fabric:build` |
+| 1.16.5 | Forge | 17 | `./gradlew --no-daemon :common:test :forge:build` |
+| 1.17.1 | Fabric | 17 | `./gradlew --no-daemon :common:test :fabric:build` |
+| 1.17.1 | Forge | 17 | `./gradlew --no-daemon :common:test :forge:build` |
 | 1.18.2 | Fabric | 17 | `./gradlew --no-daemon :common:test :fabric:build` |
 | 1.18.2 | Forge | 17 | `./gradlew --no-daemon :common:test :forge:build` |
 | 1.19.2 | Fabric | 17 | `./gradlew --no-daemon :common:test :fabric:build` |
@@ -28,7 +32,7 @@ Ten matrix cells:
 
 Also add the `trimmy-paper` lane (Gradle `test build`).
 
-- **36 unit tests** pass per lane (JUnit 4.13.2; shared source under
+- **37 unit tests** pass per lane (JUnit 4.13.2; shared source under
   `shared/test/java/network/vonix/trimmy/trim/`).
 - Each lane uploads its release jar (`trimmy-<mc>-<loader>-<version>.jar`) and test
   report; the build workflow fails if a lane fails or produces no jar.
@@ -44,7 +48,7 @@ Also add the `trimmy-paper` lane (Gradle `test build`).
 | `FtbChunksClaimsTest` | 3 | Team SNBT per-dimension claims (quoted/unquoted keys, whitespace-separated lists); missing dir + malformed SNBT fails closed; invalid coordinate fails closed |
 | `ClaimChunkClaimsTest` | 2 | `claimchunk.dat` v100 parsing with UUID/dimension tables, negative block positions, multi-dimension filter; missing file empty, bad version/truncated fails closed |
 | `SnbtParserTest` | 3 | Compounds/lists/numbers/typed arrays/quoted strings; trailing content rejected; typed long arrays |
-| `NbtReaderTest` | 2 | Streaming root-long extraction + full NBT tree parse; truncated/invalid-root fails closed |
+| `NbtReaderTest` | 3 | Streaming root-long extraction + full NBT tree parse; pre-1.18 `Level.InhabitedTime`; truncated/invalid-root fails closed |
 | `CadmusClaimsTest` | 3 | Cadmus 1.x `p:/t:/a:` long-array + legacy compound, 2.x provider→team layout, negative chunk coords, missing file empty, malformed fails closed |
 | `ForcedChunksClaimsTest` | 2 | `data/chunks.dat` wrapped `data.Forced` + direct `Forced` layouts, negative chunk coords, missing file empty, malformed fails closed |
 | `GriefPreventionClaimsTest` | 2 | `ClaimData/*.yml` boundaries (`world;x;y;z`), quoted keys, negative coords, world filtering, missing dir empty, malformed fails closed |
@@ -56,7 +60,7 @@ external `.mcc` chunks) in JUnit `TemporaryFolder`s so tests are hermetic.
 
 Performed on the 1.18.2 Forge lane jar on a local Forge `1.18.2-40.2.17` dedicated
 server with Java 17 and only that Trimmy jar in `mods/`. See
-[TEST-EVIDENCE.md](TEST-EVIDENCE.md) for the recorded 1.2.0 run:
+[TEST-EVIDENCE.md](TEST-EVIDENCE.md) for the recorded 1.3.0 run:
 
 ### Fixture world
 
@@ -108,7 +112,7 @@ vanilla spawn loading (spawn recorded counts after stop: 394/406/409/425).
 ## Per-lane live smoke test status
 
 Only **1.18.2 Forge** has a recorded live dedicated-server run. The other mod lanes
-and the Paper/Spigot plugin are CI-built and unit-tested; live claim-format/runtime
+(including 1.16.5/1.17.1) and the Paper/Spigot plugin are CI-built and unit-tested; live claim-format/runtime
 verification is tracked in [ROADMAP.md](ROADMAP.md). Before a real trim on any lane,
 run `trimmy status` and a dry-run on the target server.
 
@@ -121,7 +125,7 @@ To confirm there is no copied third-party code:
 - Check each built jar for nested jars and unexpected package prefixes:
 
 ```bash
-JAR=trimmy-1.18.2-forge-1.2.0.jar
+JAR=trimmy-1.18.2-forge-1.3.0.jar
 unzip -Z1 "$JAR" | grep -cE '\.jar$'                                   # expect 0
 unzip -Z1 "$JAR" | grep -E '^(org/popcraft|com/google|org/apache|org/slf4j)' # expect no matches
 ```
@@ -134,17 +138,17 @@ Fabric API/loader and Minecraft/loader APIs are runtime-provided, not bundled.
 
 For each release:
 
-1. Confirm the ten-lane `Build and Test Trimmy` run for the release commit is green,
+1. Confirm the fourteen-lane `Build and Test Trimmy` run for the release commit is green,
    or the tag-triggered `Release Trimmy` workflow completed successfully.
-2. Download artifacts for all ten lanes and compare each SHA256 with the uploaded
+2. Download artifacts for all fourteen lanes and compare each SHA256 with the uploaded
    release asset and `SHA256SUMS`.
 3. Inspect metadata inside each release jar:
 
 ```bash
-unzip -p trimmy-1.18.2-forge-1.2.0.jar META-INF/mods.toml | grep -E 'version|license|displayTest'
-unzip -p trimmy-1.21.1-neoforge-1.2.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
-unzip -p trimmy-26.1.2-neoforge-1.2.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
-unzip -p trimmy-1.18.2-fabric-1.2.0.jar fabric.mod.json | grep -E '"id"|"version"|"license"|"environment"'
+unzip -p trimmy-1.18.2-forge-1.3.0.jar META-INF/mods.toml | grep -E 'version|license|displayTest'
+unzip -p trimmy-1.21.1-neoforge-1.3.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
+unzip -p trimmy-26.1.2-neoforge-1.3.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
+unzip -p trimmy-1.18.2-fabric-1.3.0.jar fabric.mod.json | grep -E '"id"|"version"|"license"|"environment"'
 ```
 
 4. Confirm the tag commit equals the CI run head SHA.
@@ -159,4 +163,4 @@ unzip -p trimmy-1.18.2-fabric-1.2.0.jar fabric.mod.json | grep -E '"id"|"version
 - For trim changes: assert dry-run byte identity, exact counters, kept/claimed/
   high-inhabited preservation, POI/entity/`.mcc` cleanup, whole-region deletion,
   and corrupt-region skip.
-- CI must pass all ten lanes before merge/release.
+- CI must pass all fourteen lanes before merge/release.

@@ -1,15 +1,17 @@
 # Compatibility
 
-## Supported matrix (Trimmy 1.2.0)
+## Supported matrix (Trimmy 1.3.0)
 
 | Minecraft | Forge | NeoForge | Fabric | Java | CI lane directory |
 | --- | --- | --- | --- | --- | --- |
+| 1.16.5 | ✅ 36.2.x | — | ✅ loader 0.15.11 / API 0.42.0+1.16 | 11+ | `trimmy-1.16.5-fabric-forge` |
+| 1.17.1 | ✅ 37.1.x | — | ✅ loader 0.19.2 / API 0.46.1+1.17 | 17 | `trimmy-1.17.1-fabric-forge` |
 | 1.18.2 | ✅ 40.3.x | — | ✅ loader 0.19.2 / API 0.77.0+1.18.2 | 17 | `trimmy-1.18.2-fabric-forge` |
 | 1.19.2 | ✅ 43.5.x | — | ✅ loader 0.19.2 / API 0.77.0+1.19.2 | 17 | `trimmy-1.19.2-fabric-forge` |
 | 1.20.1 | ✅ 47.4.x | — | ✅ loader 0.19.2 / API 0.92.9+1.20.1 | 17 | `trimmy-1.20.1-fabric-forge` |
 | 1.21.1 | — | ✅ 21.1.215 | ✅ loader 0.16.0 / API 0.116.10+1.21.1 | 21 | `trimmy-1.21.1-fabric-neoforge` |
 | 26.1.2 | — | ✅ 26.1.2.93 (ModDevGradle 2.0.140) | — | 25 | `trimmy-26.1.2-neoforge` |
-| 1.18.2–1.21.x | Paper/Spigot plugin (`trimmy-paper-1.2.0.jar`, Bukkit API 1.18.2 compiled, Java 17) | — | — | 17 | `trimmy-paper` |
+| 1.18.2–1.21.x | Paper/Spigot plugin (`trimmy-paper-1.3.0.jar`, Bukkit API 1.18.2 compiled, Java 17) | — | — | 17 | `trimmy-paper` |
 
 All lanes are **server-side only**; clients do not need Trimmy. Fabric lanes
 require Fabric API on the server; Forge/NeoForge lanes require only the loader.
@@ -28,8 +30,8 @@ Tested/live status:
 
 - **Forge** (`META-INF/mods.toml`): `modLoader="javafml"`, `license="MIT"`,
   `modId="trimmy"`, `displayTest="IGNORE_SERVER_VERSION"`, loader ranges
-  `[40,)`, `[43,)`, `[47,)`; Minecraft ranges `[1.18.2,1.19)`, `[1.19.2,1.20)`,
-  `[1.20.1,1.21)`.
+  `[36,)`, `[37,)`, `[40,)`, `[43,)`, `[47,)`; Minecraft ranges `[1.16.5,1.17)`,
+  `[1.17.1,1.18)`, `[1.18.2,1.19)`, `[1.19.2,1.20)`, `[1.20.1,1.21)`.
 - **NeoForge 1.21.1** (`META-INF/neoforge.mods.toml`): `loaderVersion="[4,)"`,
   `displayTest="IGNORE_SERVER_VERSION"`, neoforge `[21.1,)`, minecraft
   `[1.21.1,1.21.2)`.
@@ -38,7 +40,8 @@ Tested/live status:
   `[26.1.2]`.
 - **Fabric** (`fabric.mod.json`): `"id": "trimmy"`, `"license": "MIT"`,
   `"environment": "server"`, `depends` on fabricloader, minecraft (`~<mc>`),
-  java (`>=17`/`>=21`), `fabric-api`.
+  java (`>=11`/`>=17`/`>=21`), `fabric-api`. 1.16.5/1.17.1 lanes omit Mixin
+  configs (no-op cache eviction).
 - Jar naming: `trimmy-<mc>-<loader>-<version>.jar`; mod id stays `trimmy` on every
   lane and config path stays `config/trimmy.json`.
 
@@ -65,7 +68,8 @@ plugins (Towny, Residence, Lands, RedProtect, WorldGuard) are not supported yet;
 
 - Anvil region files (`region/r.X.Z.mca`, `poi/`, `entities/`, external
   `c.X.Z.mcc` chunks) for the target Minecraft version.
-- Chunk NBT root compound with `InhabitedTime` as a `LONG` (missing treated as `0`).
+- Chunk NBT root compound: `InhabitedTime` as a top-level `LONG` (1.18+) or inside
+  the root `Level` compound (1.16.5/1.17.1); missing treated as `0`.
 - Supported region compression: gzip (1), zlib (2), uncompressed (3). LZ4 (4) is
   unsupported and causes the region to be skipped fail-safe.
 - Region sizes/locations must fit the standard 4 KiB sector format; invalid/truncated

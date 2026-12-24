@@ -2,6 +2,25 @@
 
 All notable changes to Trimmy are documented here. Versioning follows semver.
 
+## [1.3.0] — 2026-12-24
+
+Pre-1.18 coverage: Minecraft 1.16.5 and 1.17.1 lanes (Fabric + Forge).
+
+### Added
+- **1.16.5 lane** (`trimmy-1.16.5-fabric-forge`): Fabric loader 0.15.11 /
+  Fabric API 0.42.0+1.16, Forge 1.16.5-36.2.42, compiled for Java 11.
+- **1.17.1 lane** (`trimmy-1.17.1-fabric-forge`): Fabric loader 0.19.2 /
+  Fabric API 0.46.1+1.17, Forge 1.17.1-37.1.1, Java 17.
+- **Pre-1.18 chunk NBT support**: `InhabitedTime` is read from the root `Level`
+  compound when no top-level field exists; added `NbtReaderTest` coverage (37 tests
+  per lane).
+- Optional logging facade (`TrimmyLog`) uses slf4j when present and falls back to
+  `java.util.logging` for 1.16.5 server environments without slf4j.
+- 14-lane CI matrix and 14-asset release workflow (includes the four new jars and
+  `trimmy-paper-1.3.0.jar`).
+- Pre-1.18 lanes use a no-op region-cache handler: restart the server immediately
+  after a real trim (documented safety procedure).
+
 ## [1.2.0] — 2026-12-24
 
 Broader server coverage: Paper/Spigot plugin lane, Cadmus and GriefPrevention claim
