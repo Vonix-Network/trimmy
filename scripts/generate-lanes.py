@@ -985,6 +985,7 @@ def generate_architectury_lane(v: dict):
 
     if "forge" in v["loaders"]:
         forge = lane / "forge"
+        write(forge / "gradle.properties", "loom.platform = forge\n")
         write(forge / "build.gradle", platform_build("forge", v["mc"]))
         write(forge / "src/main/resources/META-INF/mods.toml", forge_mods_toml(v))
         write(forge / "src/main/resources/META-INF/accesstransformer.cfg", FORGE_AT_SRG)
@@ -995,6 +996,7 @@ def generate_architectury_lane(v: dict):
 
     if "neoforge" in v["loaders"]:
         neo = lane / "neoforge"
+        write(neo / "gradle.properties", "loom.platform = neoforge\n")
         write(neo / "build.gradle", platform_build("neoforge", v["mc"]))
         write(neo / "src/main/resources/META-INF/neoforge.mods.toml", neoforge_mods_toml(v))
         write(neo / "src/main/resources/META-INF/accesstransformer.cfg", NEOFORGE_AT_1211)
