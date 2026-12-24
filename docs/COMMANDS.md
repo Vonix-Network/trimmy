@@ -3,8 +3,13 @@
 All Trimmy commands are registered under the `/trimmy` root and require
 **permission level 4** (server console or operator). On NeoForge 26.1.2 the same
 access level is checked through the new permission-set API (`LevelBasedPermissionSet`
-/ `PermissionLevel.byId(4)`); console/command sources always pass. In-game use a
-leading slash; in the server console omit the slash.
+/ `PermissionLevel.byId(4)`); console/command sources always pass. On the
+Paper/Spigot plugin the permission node is `trimmy.admin` (default op); console
+passes. In-game use a leading slash; in the server console omit the slash.
+
+On the Paper/Spigot plugin, `<dimension>` is a Bukkit world name (`world`,
+`world_nether`, `world_the_end`, custom worlds) or one of the dimension aliases
+`minecraft:overworld`, `minecraft:the_nether`, `minecraft:the_end`.
 
 ```text
 /trimmy
