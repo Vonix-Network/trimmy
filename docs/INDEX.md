@@ -30,13 +30,13 @@ contains the complete reference documentation. Start with the
 - [Changelog](../CHANGELOG.md) — release history (semver)
 - [License](../LICENSE) — MIT
 
-## Release at a glance (1.1.0)
+## Release at a glance (1.2.0)
 
-- **Minecraft / loaders (9 lanes):** 1.18.2 Fabric+Forge, 1.19.2 Fabric+Forge,
+- **Minecraft / loaders (10 lanes):** 1.18.2 Fabric+Forge, 1.19.2 Fabric+Forge,
   1.20.1 Fabric+Forge, 1.21.1 Fabric+NeoForge, 26.1.2 NeoForge
 - **Java:** 17 (1.18–1.20), 21 (1.21.1), 25 (26.1.2)
 - **Side:** server-only (`displayTest = "IGNORE_SERVER_VERSION"` / Fabric `environment: server`)
-- **Mod id / jars:** `trimmy` / `trimmy-<mc>-<loader>-1.1.0.jar`
+- **Mod id / jars:** `trimmy` / `trimmy-<mc>-<loader>-1.2.0.jar`
 - **Commands:** `/trimmy status|trim|confirm|cancel|reload` (permission level 4)
 - **Claim providers:** Flan, Open Parties and Claims, FTB Chunks, ClaimChunk
 - **Default filter:** delete chunks with `InhabitedTime <= 6000` ticks

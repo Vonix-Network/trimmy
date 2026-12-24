@@ -1,42 +1,54 @@
 # Roadmap
 
-Trimmy 1.1.0 completes the full VSU-style lane matrix: all nine Minecraft/loader
-cells build and test in CI.
+Trimmy 1.2.0 ships ten CI-tested lanes: all nine VSU-style mod cells plus a
+Paper/Spigot plugin lane sharing the same pure core.
 
 ## Loader / version matrix
 
-| Minecraft | Forge | NeoForge | Fabric | Java | Status |
-| --- | --- | --- | --- | --- | --- |
-| 1.18.2 | ✅ | — | ✅ | 17 | **Shipped 1.1.0**; Forge smoke-tested live |
-| 1.19.2 | ✅ | — | ✅ | 17 | **Shipped 1.1.0**; CI + unit tests |
-| 1.20.1 | ✅ | — | ✅ | 17 | **Shipped 1.1.0**; CI + unit tests |
-| 1.21.1 | — | ✅ | ✅ | 21 | **Shipped 1.1.0**; CI + unit tests (priority for Vonix NeoForge servers) |
-| 26.1.2 | — | ✅ | — | 25 | **Shipped 1.1.0**; CI + unit tests (ModDevGradle lane) |
+| Platform | Versions | Status |
+| --- | --- | --- |
+| Forge | 1.18.2, 1.19.2, 1.20.1 | **Shipped 1.2.0**; 1.18.2 smoke-tested live |
+| Fabric | 1.18.2, 1.19.2, 1.20.1, 1.21.1 | **Shipped 1.2.0**; CI + unit tests |
+| NeoForge | 1.21.1, 26.1.2 | **Shipped 1.2.0**; CI + unit tests |
+| Paper / Spigot plugin | 1.18.2–1.21.x (Bukkit API 1.18.2) | **Shipped 1.2.0**; CI + unit tests, dry-run verify before real trim |
+| Quilt | Same as Fabric lanes | **Supported** via Fabric jar + Quilted Fabric API |
 
-Future lane work:
+## Completed in 1.2.0
 
-- Live dedicated-server smoke tests for each additional lane (dry-run == trim,
-  claim preservation, out-of-spawn restart persistence), especially 1.21.1
-  NeoForge/Fabric and 1.20.1 Forge/Fabric.
-- Verify/refresh claim-store formats against each target version's claim mod
-  releases (Flan 1.12.x, OPAC newer versions, FTB Chunks newer SNBT, ClaimChunk).
-- Any new Minecraft version supported by VSU (e.g. newer 1.21.x/26.x releases) as a
-  new independent lane.
+- Paper/Spigot plugin lane sharing the shared core (`trimmy-paper-1.2.0.jar`).
+- Cadmus claim reader (1.x + 2.x layouts).
+- Force-loaded chunk protection (`data/chunks.dat`).
+- GriefPrevention flat-file claim reader and optional `claims.json` generic claims
+  (Paper plugin).
+- Quilt compatibility (use the Fabric jar).
+
+## Next lane expansion
+
+- **1.16.5 / 1.17.1** Forge + Fabric — pre-1.18 chunk NBT (`Level.InhabitedTime`)
+  reader variant and version-specific command/cache glue; older Loom/mapping checks.
+- **1.20.2 / 1.20.4 / 1.20.6** and newer 1.21.x releases (Fabric/NeoForge/Forge) —
+  generator entries, claim-store revalidation, loader-version matrix.
+- **Forge 1.21.1** and **NeoForge 1.20.1** to fill remaining loader gaps.
+- **Standalone offline CLI** (`trimmy --world <dir> --dry-run ...`) using the same
+  core for hosts where installing a mod/plugin is not possible.
+- **Live dedicated-server smoke tests** for each additional lane (dry-run == trim,
+  claim preservation, out-of-spawn restart persistence); especially 1.21.1
+  NeoForge/Fabric, 1.20.1 Forge/Fabric, and a Paper 1.18.2/1.20.1 boot test.
 
 ## Claim-protection roadmap
 
-Planned additions:
-
-- **Cadmus** (1.19.4+) — per-dimension claim save data; add for 1.19.4/1.20.1/1.21.1+
-  lanes, with fixtures and fail-closed tests.
+- **Additional Paper/Spigot claim plugins:** Towny, Residence, Lands, RedProtect,
+  WorldGuard (read-only on-disk readers with fail-closed tests; region overlap mapped
+  to chunks).
+- **GriefPrevention non-flat storage** (SQLite/H2/MySQL) or documented export path.
 - Re-validate existing providers against newer versions:
-  - Flan (1.12.x) claim JSON path/schema.
+  - Flan 1.12.x claim JSON path/schema and newer 1.20+/1.21 layouts.
   - Open Parties and Claims newer versions (`player-claims` NBT layout, server
     claims representation, anchors semantics).
-  - FTB Chunks newer versions (SNBT path/layout/team files).
+  - FTB Chunks newer versions (SNBT path/layout/team files, 1.19.2+ format).
   - ClaimChunk newer versions (`claimchunk.dat` version/structure).
-- Optional generic provider extension mechanism/config for custom claim stores
-  (preserving fail-closed guarantees).
+  - Cadmus 2.x versions beyond fixture schema.
+- Optional custom claim provider extension/config for private claim stores.
 
 ## Feature candidates
 
@@ -46,6 +58,7 @@ Ideas, not commitments; all must preserve the fail-closed/dry-run-first contract
   compaction workflow (MCA Selector).
 - Additional filter criteria (last modified/status/data version) while keeping
   `InhabitedTime` the default.
+- Safety filters: skip chunks containing entities/POI, keep-list of chunk coords.
 - More shapes or coordinate unit suffixes.
 - Bounded parallel region scanning (still one trim job at a time).
 - Per-world config profiles for multi-world networks.
@@ -55,5 +68,4 @@ Ideas, not commitments; all must preserve the fail-closed/dry-run-first contract
 
 - Client UI/map integration; Trimmy stays server-side.
 - Claim management (creating/removing claims); Trimmy only reads claim stores.
-- Bukkit/Paper plugin ports.
 - Telemetry, network calls, or remote services.

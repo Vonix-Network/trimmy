@@ -41,8 +41,8 @@ Output:
 
 ```text
 TRIMMY_STATUS worlds=3 threshold_ticks=6000
-TRIMMY_CLAIMS world=minecraft:overworld flan=2 opac=2 ftbchunks=1 claimchunk=1 total=6
-World minecraft:overworld: threshold=6000 ticks, claims flan=2 opac=2 ftbchunks=1 claimchunk=1, region_dir=/path/to/world/region
+TRIMMY_CLAIMS world=minecraft:overworld flan=2 opac=2 ftbchunks=1 claimchunk=1 cadmus=0 forceload=0 total=6
+World minecraft:overworld: threshold=6000 ticks, claims flan=2 opac=2 ftbchunks=1 claimchunk=1 cadmus=0 forceload=0, region_dir=/path/to/world/region
 ...
 ```
 
@@ -207,7 +207,7 @@ already running.
 
 ## `/trimmy reload`
 
-Reloads `config/trimmy.json` from disk and prints the effective configuration:
+Reloads `config/trimmy.json` from disk (mod lanes) or `plugins/Trimmy/trimmy.json` (Paper plugin) and prints the effective configuration:
 
 ```text
 [Trimmy] Configuration reloaded: inhabitedTimeTicks=6000 confirmTimeoutSeconds=60
@@ -232,7 +232,7 @@ TRIMMY_STATUS worlds=<n> threshold_ticks=<ticks>
 ### `TRIMMY_CLAIMS`
 
 ```text
-TRIMMY_CLAIMS world=<dimension> flan=<n> opac=<n> ftbchunks=<n> claimchunk=<n> total=<n>
+TRIMMY_CLAIMS world=<dimension> flan=<n> opac=<n> ftbchunks=<n> claimchunk=<n> cadmus=<n> forceload=<n> [griefprevention=<n> claimsfile=<n>] total=<n>
 ```
 
 `total` is the sum of the four provider counts. A provider that is not installed or

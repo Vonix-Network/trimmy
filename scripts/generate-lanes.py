@@ -21,7 +21,7 @@ TEMPLATES = ROOT / "scripts" / "templates"
 VSU = Path("/home/vibegonex/DEV/vonix-server-utilities")
 CONN = Path("/home/vibegonex/DEV/vonix-connections")
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 GROUP = "network.vonix.trimmy"
 MOD_ID = "trimmy"
 

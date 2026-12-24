@@ -1,6 +1,6 @@
 # CurseForge Submission Kit
 
-Copy-paste metadata and description for Trimmy 1.1.0 on CurseForge.
+Copy-paste metadata and description for Trimmy 1.2.0 on CurseForge.
 
 ## Project fields
 
@@ -84,7 +84,7 @@ Any malformed claim file aborts the trim before a chunk is touched. Claimed posi
 - **FTB Chunks** 1.18.x — `<world>/ftbchunks/*.snbt`
 - **ClaimChunk** (Lupicus) — `<world>/data/claimchunk.dat`
 
-Cadmus and Bukkit/Paper claim plugins are not supported yet. Run `trimmy status` and confirm non-zero `TRIMMY_CLAIMS` counts before a real trim.
+Cadmus (1.x/2.x), GriefPrevention flat-file claims (Paper plugin), force-loaded chunks and the optional `claims.json` are supported. Other Bukkit claim plugins (Towny, Lands, Residence, WorldGuard, RedProtect) are not yet supported. Run `trimmy status` and confirm non-zero `TRIMMY_CLAIMS` counts before a real trim.
 
 ## Commands
 
@@ -152,36 +152,37 @@ MIT License. Original clean-room implementation by Vonix Network; inspired by Ch
 Source: https://github.com/Vonix-Network/trimmy
 ```
 
-## File upload metadata (release 1.1.0)
+## File upload metadata (release 1.2.0)
 
-Upload all nine assets from GitHub release `v1.1.0`. Set the exact game version and
+Upload all ten assets from GitHub release `v1.2.0`. Set the exact game version and
 loader on each file; both Forge/Fabric/NeoForge variants must match their MC column.
 
 | File | Game version | Mod loader | Dependency | Release type |
 | --- | --- | --- | --- | --- |
-| `trimmy-1.18.2-fabric-1.1.0.jar` | 1.18.2 | Fabric | Fabric API (required) | Release |
-| `trimmy-1.18.2-forge-1.1.0.jar` | 1.18.2 | Forge | — | Release |
-| `trimmy-1.19.2-fabric-1.1.0.jar` | 1.19.2 | Fabric | Fabric API (required) | Release |
-| `trimmy-1.19.2-forge-1.1.0.jar` | 1.19.2 | Forge | — | Release |
-| `trimmy-1.20.1-fabric-1.1.0.jar` | 1.20.1 | Fabric | Fabric API (required) | Release |
-| `trimmy-1.20.1-forge-1.1.0.jar` | 1.20.1 | Forge | — | Release |
-| `trimmy-1.21.1-fabric-1.1.0.jar` | 1.21.1 | Fabric | Fabric API (required) | Release |
-| `trimmy-1.21.1-neoforge-1.1.0.jar` | 1.21.1 | NeoForge | — | Release |
-| `trimmy-26.1.2-neoforge-1.1.0.jar` | 26.1.2 | NeoForge | — | Release |
+| `trimmy-1.18.2-fabric-1.2.0.jar` | 1.18.2 | Fabric | Fabric API (required) | Release |
+| `trimmy-1.18.2-forge-1.2.0.jar` | 1.18.2 | Forge | — | Release |
+| `trimmy-1.19.2-fabric-1.2.0.jar` | 1.19.2 | Fabric | Fabric API (required) | Release |
+| `trimmy-1.19.2-forge-1.2.0.jar` | 1.19.2 | Forge | — | Release |
+| `trimmy-1.20.1-fabric-1.2.0.jar` | 1.20.1 | Fabric | Fabric API (required) | Release |
+| `trimmy-1.20.1-forge-1.2.0.jar` | 1.20.1 | Forge | — | Release |
+| `trimmy-1.21.1-fabric-1.2.0.jar` | 1.21.1 | Fabric | Fabric API (required) | Release |
+| `trimmy-1.21.1-neoforge-1.2.0.jar` | 1.21.1 | NeoForge | — | Release |
+| `trimmy-26.1.2-neoforge-1.2.0.jar` | 26.1.2 | NeoForge | — | Release |
+| `trimmy-paper-1.2.0.jar` | 1.18.2–1.21.x | Paper/Spigot plugin | GriefPrevention / `claims.json` optional | Release |
 
-Suggested file display name prefix: `Trimmy 1.1.0 — MC 1.18.2 Forge` (etc.).
+Suggested file display name prefix: `Trimmy 1.2.0 — MC 1.18.2 Forge` (etc.).
 Do not upload `-sources`, `-dev-shadow`, or `-common-transformProduction*` jars.
 
-## File changelog (paste into each 1.1.0 file changelog)
+## File changelog (paste into each 1.2.0 file changelog)
 
 ```text
-Trimmy 1.1.0 — full 9-lane VSU-style matrix
+Trimmy 1.2.0 — full 10-lane VSU-style matrix
 
 - Added lanes: 1.18.2 Fabric+Forge, 1.19.2 Fabric+Forge, 1.20.1 Fabric+Forge, 1.21.1 Fabric+NeoForge, 26.1.2 NeoForge.
 - Shared core + per-version loader glue; original dependency-free JSON parser (no Gson); no third-party libraries bundled.
 - Region cache eviction per lane: Forge/NeoForge access transformers (1.18-1.21.1), Fabric Mixin accessors, NeoForge 26.1.2 best-effort reflection.
 - Fixed validation of unpadded final region sectors (live region files not 4 KiB aligned); added regression test.
-- 29 unit tests per lane; all 9 CI lanes green; live Forge 1.18.2 smoke test passed with 0 skipped regions.
+- 36 unit tests per lane; all 9 CI lanes green; live Forge 1.18.2 smoke test passed with 0 skipped regions.
 ```
 
 ## Pre-submit checklist
@@ -191,6 +192,6 @@ Trimmy 1.1.0 — full 9-lane VSU-style matrix
 - [ ] Game versions 1.18.2, 1.19.2, 1.20.1, 1.21.1, 26.1.2 listed.
 - [ ] Loaders Forge, NeoForge, Fabric enabled (each file tagged with its exact loader).
 - [ ] Fabric API dependency added only on the four Fabric files.
-- [ ] Nine 1.1.0 jars uploaded from the GitHub release; source/issues/docs links set.
+- [ ] Ten 1.2.0 jars uploaded from the GitHub release; source/issues/docs links set.
 - [ ] Description mentions 1.18.2 Forge is live-server smoke-tested; other lanes are CI-built/unit-tested and should be dry-run verified before real trims.
 - [ ] `SHA256SUMS` from the GitHub release kept for reference; uploaded files match release asset hashes.

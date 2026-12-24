@@ -3,30 +3,31 @@
 Operational checklist for publishing Trimmy releases. The same CI-built, SHA-verified
 lane jars must be used everywhere; never upload a locally rebuilt jar.
 
-## Release artifact matrix (1.1.0)
+## Release artifact matrix (1.2.0)
 
 Nine lane jars are produced per release (CI workflow `Build and Test Trimmy`; tag
-workflow `Release Trimmy` attaches all nine + `SHA256SUMS`):
+workflow `Release Trimmy` attaches all ten + `SHA256SUMS`):
 
 | Asset | MC | Loader | Depends on |
 | --- | --- | --- | --- |
-| `trimmy-1.18.2-fabric-1.1.0.jar` | 1.18.2 | Fabric | Fabric API |
-| `trimmy-1.18.2-forge-1.1.0.jar` | 1.18.2 | Forge | — |
-| `trimmy-1.19.2-fabric-1.1.0.jar` | 1.19.2 | Fabric | Fabric API |
-| `trimmy-1.19.2-forge-1.1.0.jar` | 1.19.2 | Forge | — |
-| `trimmy-1.20.1-fabric-1.1.0.jar` | 1.20.1 | Fabric | Fabric API |
-| `trimmy-1.20.1-forge-1.1.0.jar` | 1.20.1 | Forge | — |
-| `trimmy-1.21.1-fabric-1.1.0.jar` | 1.21.1 | Fabric | Fabric API |
-| `trimmy-1.21.1-neoforge-1.1.0.jar` | 1.21.1 | NeoForge | — |
-| `trimmy-26.1.2-neoforge-1.1.0.jar` | 26.1.2 | NeoForge | — |
+| `trimmy-1.18.2-fabric-1.2.0.jar` | 1.18.2 | Fabric | Fabric API |
+| `trimmy-1.18.2-forge-1.2.0.jar` | 1.18.2 | Forge | — |
+| `trimmy-1.19.2-fabric-1.2.0.jar` | 1.19.2 | Fabric | Fabric API |
+| `trimmy-1.19.2-forge-1.2.0.jar` | 1.19.2 | Forge | — |
+| `trimmy-1.20.1-fabric-1.2.0.jar` | 1.20.1 | Fabric | Fabric API |
+| `trimmy-1.20.1-forge-1.2.0.jar` | 1.20.1 | Forge | — |
+| `trimmy-1.21.1-fabric-1.2.0.jar` | 1.21.1 | Fabric | Fabric API |
+| `trimmy-1.21.1-neoforge-1.2.0.jar` | 1.21.1 | NeoForge | — |
+| `trimmy-26.1.2-neoforge-1.2.0.jar` | 26.1.2 | NeoForge | — |
+| `trimmy-paper-1.2.0.jar` | 1.18.2–1.21.x | Paper/Spigot plugin (Bukkit) | — (optional GriefPrevention / `claims.json`) |
 
 ## Build and verify via GitHub Actions
 
 1. Version bumped in `scripts/generate-lanes.py` (`VERSION`), `TrimmyCore.VERSION`,
    `CHANGELOG.md`; lanes regenerated (`python3 scripts/generate-lanes.py`).
 2. CI workflow `Build and Test Trimmy` green on the release commit (9 matrix cells,
-   each runs its lane tests — 29 tests per lane — and uploads one jar).
-3. Download all nine `trimmy-<mc>-<loader>` artifacts and record SHA256 for each.
+   each runs its lane tests — 36 tests per lane — and uploads one jar).
+3. Download all ten `trimmy-<mc>-<loader>` artifacts and record SHA256 for each.
 4. Verify metadata in each jar:
 
    ```bash
@@ -44,10 +45,10 @@ workflow `Release Trimmy` attaches all nine + `SHA256SUMS`):
    ```
 
 5. Tag `v<version>` at the release commit and push. The tag-triggered
-   `Release Trimmy` workflow builds all nine lanes from the tag, selects exactly one
-   release jar per lane, and publishes the GitHub release with nine jars +
+   `Release Trimmy` workflow builds all ten lanes from the tag, selects exactly one
+   release jar per lane, and publishes the GitHub release with ten jars +
    `SHA256SUMS`.
-6. Read back the release: confirm nine assets, compare each with CI artifacts and
+6. Read back the release: confirm ten assets, compare each with CI artifacts and
    the `SHA256SUMS` file; confirm tag commit matches CI run head SHA.
 
 ## CurseForge project metadata (suggested)
@@ -65,7 +66,7 @@ workflow `Release Trimmy` attaches all nine + `SHA256SUMS`):
 | Source | `https://github.com/Vonix-Network/trimmy` |
 | Issues | `https://github.com/Vonix-Network/trimmy/issues` |
 | Documentation | `https://github.com/Vonix-Network/trimmy/tree/master/docs` |
-| Release files | The nine `trimmy-<mc>-<loader>-<version>.jar` files from the GitHub release; attach sources jars as additional files if desired |
+| Release files | The ten `trimmy-*` jars from the GitHub release (`trimmy-<mc>-<loader>-<version>.jar` mod lanes + `trimmy-paper-<version>.jar` plugin); attach sources jars as additional files if desired |
 | Changelog | Copy the matching `CHANGELOG.md` section |
 | Permissions | Original MIT code by Vonix Network; no third-party assets/code |
 
@@ -107,7 +108,7 @@ For Fabrics, add Fabric API as a required dependency on the file/project page.
 | Environment | Server only |
 | License | MIT |
 | Links | Source/issues/docs from GitHub repo |
-| Files | The nine verified lane jars from the GitHub release |
+| Files | The ten verified lane jars from the GitHub release |
 
 ## GitHub repository settings
 

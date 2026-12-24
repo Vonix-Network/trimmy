@@ -1,7 +1,7 @@
 # Testing
 
-Trimmy is tested at three levels: the shared 29-test unit suite on every lane,
-GitHub Actions building/testing all nine Minecraft/loader lanes, and a live dedicated
+Trimmy is tested at three levels: the shared 36-test unit suite on every lane,
+GitHub Actions building/testing all ten Minecraft/loader lanes, and a live dedicated
 Forge 1.18.2 server smoke test on a synthetic world containing all four claim
 provider formats. Recorded evidence for the current release is in
 [TEST-EVIDENCE.md](TEST-EVIDENCE.md).
@@ -9,9 +9,9 @@ provider formats. Recorded evidence for the current release is in
 ## Automated tests (CI)
 
 Workflow: `.github/workflows/build.yml` (build/test) and
-`.github/workflows/release.yml` (tag-triggered nine-asset release).
+`.github/workflows/release.yml` (tag-triggered ten-asset release).
 
-Nine matrix cells:
+Ten matrix cells:
 
 | MC | Loader | JDK | Gradle task (in lane dir) |
 | --- | --- | --- | --- |
@@ -24,8 +24,11 @@ Nine matrix cells:
 | 1.21.1 | Fabric | 21 | `./gradlew --no-daemon :common:test :fabric:build` |
 | 1.21.1 | NeoForge | 21 | `./gradlew --no-daemon :common:test :neoforge:build` |
 | 26.1.2 | NeoForge | 25 | `./gradlew --no-daemon test build` |
+| Paper/Spigot | Plugin | 17 | `./gradlew --no-daemon test build` (`trimmy-paper/`) |
 
-- **29 unit tests** pass per lane (JUnit 4.13.2; shared source under
+Also add the `trimmy-paper` lane (Gradle `test build`).
+
+- **36 unit tests** pass per lane (JUnit 4.13.2; shared source under
   `shared/test/java/network/vonix/trimmy/trim/`).
 - Each lane uploads its release jar (`trimmy-<mc>-<loader>-<version>.jar`) and test
   report; the build workflow fails if a lane fails or produces no jar.
@@ -35,13 +38,16 @@ Nine matrix cells:
 | Suite | Tests | Coverage |
 | --- | --- | --- |
 | `TrimOptionsTest` | 5 | Default threshold/outside/non-dry-run; `outside 6000 dry-run`; `inhabited=6000`; `inhabited=min..max`; `s/m/h/d` units; invalid/duplicate tokens rejected |
-| `TrimJobTest` | 6 | Dry-run leaves region bytes unchanged; filtered + claimed deletions keep protected chunks; POI entry cleanup on partial trim; whole region + POI file deletion; boundary `6000` deleted / `6001` kept; external `.mcc` accounted and deleted; corrupt region skipped fail-safe |
+| `TrimJobTest` | 7 | Dry-run leaves region bytes unchanged; filtered + claimed deletions keep protected chunks; POI entry cleanup on partial trim; whole region + POI file deletion; boundary `6000` deleted / `6001` kept; external `.mcc` accounted and deleted; corrupt region skipped fail-safe; unpadded final region sector accepted |
 | `FlanClaimsTest` | 3 | Subclaims + `!AdminClaims.json` + negative coordinates; missing directory empty; malformed JSON fails closed (uses original `data.Json` parser) |
 | `OpenPartiesClaimsTest` | 4 | OPAC NBT multi-dimension fixtures with negative coords; gzip files; missing dir/empty + malformed file fails closed; combined `ClaimIndex` |
 | `FtbChunksClaimsTest` | 3 | Team SNBT per-dimension claims (quoted/unquoted keys, whitespace-separated lists); missing dir + malformed SNBT fails closed; invalid coordinate fails closed |
 | `ClaimChunkClaimsTest` | 2 | `claimchunk.dat` v100 parsing with UUID/dimension tables, negative block positions, multi-dimension filter; missing file empty, bad version/truncated fails closed |
 | `SnbtParserTest` | 3 | Compounds/lists/numbers/typed arrays/quoted strings; trailing content rejected; typed long arrays |
 | `NbtReaderTest` | 2 | Streaming root-long extraction + full NBT tree parse; truncated/invalid-root fails closed |
+| `CadmusClaimsTest` | 3 | Cadmus 1.x `p:/t:/a:` long-array + legacy compound, 2.x provider→team layout, negative chunk coords, missing file empty, malformed fails closed |
+| `ForcedChunksClaimsTest` | 2 | `data/chunks.dat` wrapped `data.Forced` + direct `Forced` layouts, negative chunk coords, missing file empty, malformed fails closed |
+| `GriefPreventionClaimsTest` | 2 | `ClaimData/*.yml` boundaries (`world;x;y;z`), quoted keys, negative coords, world filtering, missing dir empty, malformed fails closed |
 
 `TestWorlds` builds minimal Anvil region files (zlib NBT, POI/entity region files,
 external `.mcc` chunks) in JUnit `TemporaryFolder`s so tests are hermetic.
@@ -50,7 +56,7 @@ external `.mcc` chunks) in JUnit `TemporaryFolder`s so tests are hermetic.
 
 Performed on the 1.18.2 Forge lane jar on a local Forge `1.18.2-40.2.17` dedicated
 server with Java 17 and only that Trimmy jar in `mods/`. See
-[TEST-EVIDENCE.md](TEST-EVIDENCE.md) for the recorded 1.1.0 run:
+[TEST-EVIDENCE.md](TEST-EVIDENCE.md) for the recorded 1.2.0 run:
 
 ### Fixture world
 
@@ -101,10 +107,10 @@ vanilla spawn loading (spawn recorded counts after stop: 394/405/409/423).
 
 ## Per-lane live smoke test status
 
-Only **1.18.2 Forge** has a recorded live dedicated-server run. Other lanes are
-CI-built and unit-tested; live claim-format/runtime verification is tracked in
-[ROADMAP.md](ROADMAP.md). Before a real trim on any lane, run `trimmy status` and a
-dry-run on the target server.
+Only **1.18.2 Forge** has a recorded live dedicated-server run. The other mod lanes
+and the Paper/Spigot plugin are CI-built and unit-tested; live claim-format/runtime
+verification is tracked in [ROADMAP.md](ROADMAP.md). Before a real trim on any lane,
+run `trimmy status` and a dry-run on the target server.
 
 ## Provenance verification
 
@@ -115,7 +121,7 @@ To confirm there is no copied third-party code:
 - Check each built jar for nested jars and unexpected package prefixes:
 
 ```bash
-JAR=trimmy-1.18.2-forge-1.1.0.jar
+JAR=trimmy-1.18.2-forge-1.2.0.jar
 unzip -Z1 "$JAR" | grep -cE '\.jar$'                                   # expect 0
 unzip -Z1 "$JAR" | grep -E '^(org/popcraft|com/google|org/apache|org/slf4j)' # expect no matches
 ```
@@ -128,17 +134,17 @@ Fabric API/loader and Minecraft/loader APIs are runtime-provided, not bundled.
 
 For each release:
 
-1. Confirm the nine-lane `Build and Test Trimmy` run for the release commit is green,
+1. Confirm the ten-lane `Build and Test Trimmy` run for the release commit is green,
    or the tag-triggered `Release Trimmy` workflow completed successfully.
-2. Download artifacts for all nine lanes and compare each SHA256 with the uploaded
+2. Download artifacts for all ten lanes and compare each SHA256 with the uploaded
    release asset and `SHA256SUMS`.
 3. Inspect metadata inside each release jar:
 
 ```bash
-unzip -p trimmy-1.18.2-forge-1.1.0.jar META-INF/mods.toml | grep -E 'version|license|displayTest'
-unzip -p trimmy-1.21.1-neoforge-1.1.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
-unzip -p trimmy-26.1.2-neoforge-1.1.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
-unzip -p trimmy-1.18.2-fabric-1.1.0.jar fabric.mod.json | grep -E '"id"|"version"|"license"|"environment"'
+unzip -p trimmy-1.18.2-forge-1.2.0.jar META-INF/mods.toml | grep -E 'version|license|displayTest'
+unzip -p trimmy-1.21.1-neoforge-1.2.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
+unzip -p trimmy-26.1.2-neoforge-1.2.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
+unzip -p trimmy-1.18.2-fabric-1.2.0.jar fabric.mod.json | grep -E '"id"|"version"|"license"|"environment"'
 ```
 
 4. Confirm the tag commit equals the CI run head SHA.
@@ -153,4 +159,4 @@ unzip -p trimmy-1.18.2-fabric-1.1.0.jar fabric.mod.json | grep -E '"id"|"version
 - For trim changes: assert dry-run byte identity, exact counters, kept/claimed/
   high-inhabited preservation, POI/entity/`.mcc` cleanup, whole-region deletion,
   and corrupt-region skip.
-- CI must pass all nine lanes before merge/release.
+- CI must pass all ten lanes before merge/release.

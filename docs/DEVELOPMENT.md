@@ -19,7 +19,7 @@ Tests use JUnit 4.13.2 (`junit:junit`). License: MIT.
 ## Canonical source and lane generator
 
 - **`shared/`** is the canonical source of truth for the loader-neutral core and
-  the 29-test suite.
+  the 36-test suite.
 - **`scripts/generate-lanes.py`** regenerates all five lane directories from
   `shared/` plus templates in `scripts/templates/` and build/metadata templates:
   - common sources + tests copied into each lane
@@ -32,6 +32,7 @@ Tests use JUnit 4.13.2 (`junit:junit`). License: MIT.
 
   ```bash
   python3 scripts/generate-lanes.py
+  python3 scripts/generate-paper.py
   ```
 
   Review the generated diff and commit generated lane changes with the shared
@@ -53,6 +54,10 @@ cd trimmy-1.21.1-fabric-neoforge
 
 # 26.1.2 standalone lane:
 cd trimmy-26.1.2-neoforge
+./gradlew --no-daemon test build
+
+# Paper/Spigot plugin lane:
+cd trimmy-paper
 ./gradlew --no-daemon test build
 ```
 
@@ -108,6 +113,25 @@ Outputs:
 
 See [ARCHITECTURE.md](ARCHITECTURE.md#repository-and-source-layout) for the full
 lane/core layout and [COMMANDS.md](COMMANDS.md) for command/output contracts.
+
+## Reusing this multi-lane scaffold for other House mods
+
+The same layout scales to other Vonix House mods:
+
+- Keep one loader-neutral `shared/` core + shared JUnit tests as the single source
+  of truth; never fork logic per lane.
+- Keep a generator script that copies `shared/` into each lane and writes only the
+  thin loader glue (entrypoint, command registration, region-cache eviction, metadata).
+  Trimmy's `scripts/generate-lanes.py` (mod lanes) and `scripts/generate-paper.py`
+  (Paper plugin) are working references.
+- Keep a standalone executable lane (`trimmy-paper`) that compiles only the pure
+  core + a platform adapter (Bukkit here), so plugin servers are covered without a
+  mod loader.
+- Use one GitHub Actions matrix for all lanes and one tag-triggered release workflow
+  producing one jar per lane plus `SHA256SUMS`.
+- New Minecraft/loader lanes should be new generator entries, not hand-edited copies;
+  shared claim/NBT/region providers live once in `shared/` so every lane (including
+  Paper) gets them.
 
 ## Adding a claim provider
 
@@ -170,9 +194,9 @@ Implement in `shared/main/java/network/vonix/trimmy/trim/`, add tests under
    - `CHANGELOG.md` (new semver section)
    - docs release/matrix references (`README.md`, `docs/INDEX.md`,
      `docs/TEST-EVIDENCE.md`, `docs/PUBLISHING.md`)
-2. Regenerate lanes, commit, push; wait for the **nine-lane** `Build and Test
+2. Regenerate lanes, commit, push; wait for the **ten-lane** `Build and Test
    Trimmy` workflow to pass on the exact commit.
-3. Download all nine CI artifacts; record SHA256 for each release jar:
+3. Download all ten CI artifacts; record SHA256 for each release jar:
    `trimmy-1.18.2-fabric`, `trimmy-1.18.2-forge`, `trimmy-1.19.2-fabric`,
    `trimmy-1.19.2-forge`, `trimmy-1.20.1-fabric`, `trimmy-1.20.1-forge`,
    `trimmy-1.21.1-fabric`, `trimmy-1.21.1-neoforge`, `trimmy-26.1.2-neoforge`.
@@ -181,9 +205,10 @@ Implement in `shared/main/java/network/vonix/trimmy/trim/`, add tests under
    nested `.jar` entries; no unexpected package prefixes).
 5. Optionally run the live Forge 1.18.2 smoke test with the exact lane jar.
 6. Tag `v<version>` at the release commit and push the tag. The tag-triggered
-   `Release Trimmy` workflow builds all nine lanes from the tag, selects one jar per
-   lane, publishes the GitHub release with nine assets + `SHA256SUMS`.
-7. Read back the release remotely: confirm nine assets, compare each asset SHA256
+   `Release Trimmy` workflow builds all ten lanes from the tag, selects one jar per
+   lane (including `trimmy-paper-1.2.0.jar`), publishes the GitHub release with ten
+   assets + `SHA256SUMS`.
+7. Read back the release remotely: confirm ten assets, compare each asset SHA256
    with the CI artifact and with `SHA256SUMS`; confirm tag commit == release target.
 8. For CurseForge/Modrinth: upload the matching lane jars to the project with Game
    Versions 1.18.2/1.19.2/1.20.1/1.21.1/26.1.2 and loaders Forge/Fabric/NeoForge as
@@ -208,8 +233,8 @@ Short imperative summary lines, e.g.:
 ```text
 Add FTB Chunks claim provider
 Fix dry-run progress percentage for empty worlds
-Add VSU-style nine-lane matrix
-Release Trimmy 1.1.0
+Add VSU-style ten-lane matrix
+Release Trimmy 1.2.0
 ```
 
 Keep commits scoped; include tests with behavior changes; update docs alongside

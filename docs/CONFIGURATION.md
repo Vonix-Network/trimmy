@@ -3,7 +3,8 @@
 Trimmy uses a single JSON config file in the server’s config directory:
 
 ```text
-<server>/config/trimmy.json
+<server>/config/trimmy.json          (mod lanes)
+<server>/plugins/Trimmy/trimmy.json  (Paper/Spigot plugin)
 ```
 
 The file is created with defaults on first startup (mod construction / server

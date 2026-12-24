@@ -1,6 +1,6 @@
 # Compatibility
 
-## Supported matrix (Trimmy 1.1.0)
+## Supported matrix (Trimmy 1.2.0)
 
 | Minecraft | Forge | NeoForge | Fabric | Java | CI lane directory |
 | --- | --- | --- | --- | --- | --- |
@@ -9,17 +9,20 @@
 | 1.20.1 | ✅ 47.4.x | — | ✅ loader 0.19.2 / API 0.92.9+1.20.1 | 17 | `trimmy-1.20.1-fabric-forge` |
 | 1.21.1 | — | ✅ 21.1.215 | ✅ loader 0.16.0 / API 0.116.10+1.21.1 | 21 | `trimmy-1.21.1-fabric-neoforge` |
 | 26.1.2 | — | ✅ 26.1.2.93 (ModDevGradle 2.0.140) | — | 25 | `trimmy-26.1.2-neoforge` |
+| 1.18.2–1.21.x | Paper/Spigot plugin (`trimmy-paper-1.2.0.jar`, Bukkit API 1.18.2 compiled, Java 17) | — | — | 17 | `trimmy-paper` |
 
 All lanes are **server-side only**; clients do not need Trimmy. Fabric lanes
-require Fabric API on the server. Forge/NeoForge lanes require only the loader.
+require Fabric API on the server; Forge/NeoForge lanes require only the loader.
+Quilt servers can use the matching Fabric jar with Quilted Fabric API.
 
 Tested/live status:
 
 - **1.18.2 Forge** — built by CI and smoke-tested on a live dedicated Forge
   1.18.2-40.2.17 server (dry-run == trim, claims preserved, restart persistence).
-- **Other eight lanes** — CI-built and unit-tested (28 shared tests per lane);
+- **Other nine lanes** — CI-built and unit-tested (36 shared tests per lane);
   not yet live-server smoke-tested. Treat live behavior as requiring a dry-run
-  verification on the target server before a real trim.
+  verification on the target server before a real trim. The Paper/Spigot plugin is
+  compiled and unit-tested only; run a dry-run before any real trim on Paper.
 
 ## Metadata per lane
 
@@ -47,11 +50,16 @@ Tested/live status:
 | Open Parties and Claims | `OpenPartiesClaims` | OPAC 1.18.2 NBT layout (0.7+ through 0.34.x schema checked) | `player-claims/*.nbt`; gzip auto-detected; anchors ignored |
 | FTB Chunks | `FtbChunksClaims` | FTB Chunks 1.18.x team SNBT (`<world>/ftbchunks/*.snbt`) | Also checks legacy `<world>/data/ftbchunks`; tolerant SNBT parser |
 | ClaimChunk (Lupicus) | `ClaimChunkClaims` | `claimchunk.dat` version 100 (1.18–1.21 format) | Global `.dat`; filters by dimension id |
+| Cadmus | `CadmusClaims` | Cadmus 1.x and 2.x layouts (fixtures derived from public Cadmus source schemas) | Protects all listed chunks |
+| Force-loaded chunks | `ForcedChunksClaims` | Vanilla/Forge 1.18.2 `data/chunks.dat` live-verified layout | Both wrapped `data.Forced` and direct `Forced` |
+| GriefPrevention | `GriefPreventionClaims` | legacy/v16 flat-file `ClaimData/*.yml` | Paper plugin |
+| Generic claims file | `PaperClaimsFile` | Trimmy `claims.json` | Paper plugin |
 
-The same four readers are compiled into every lane. Claim mods may change their
-on-disk formats between Minecraft versions; always run `trimmy status` on the target
-server and confirm non-zero `TRIMMY_CLAIMS` counts before a real trim. Cadmus and
-Bukkit/Paper claim plugins are not supported yet; see [ROADMAP.md](ROADMAP.md).
+The same readers are compiled into every lane. Claim mods may change their on-disk
+formats between Minecraft versions; always run `trimmy status` on the target server
+and confirm non-zero `TRIMMY_CLAIMS` counts before a real trim. Other Bukkit claim
+plugins (Towny, Residence, Lands, RedProtect, WorldGuard) are not supported yet; see
+[ROADMAP.md](ROADMAP.md).
 
 ## World format expectations
 

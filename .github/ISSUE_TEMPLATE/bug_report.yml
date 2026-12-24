@@ -12,7 +12,7 @@ body:
     attributes:
       label: Trimmy version
       description: Release tag or `/trimmy` output
-      placeholder: "1.1.0"
+      placeholder: "1.2.0"
     validations:
       required: true
   - type: input

@@ -1,9 +1,10 @@
 # Architecture
 
 Trimmy is a multi-lane Minecraft server mod (VSU-style repository: five Minecraft
-version projects covering nine loader cells) with a loader-neutral trim core. This
-document describes the repository/source layout, loader glue, execution flow,
-threading model, region/NBT engine, byte accounting, and extension points.
+version projects covering nine mod loader cells, plus a Paper/Spigot plugin project)
+with a loader-neutral trim core. This document describes the repository/source
+layout, loader glue, execution flow, threading model, region/NBT engine, byte
+accounting, and extension points.
 
 ## Repository and source layout
 
@@ -17,16 +18,18 @@ trimmy/
 │   │   ├── region/                        RegionFileReader, RegionHeader
 │   │   ├── trim/                          TrimJob, shapes, filters, claim readers
 │   │   └── platform/RegionCacheHandler.java
-│   └── test/java/network/vonix/trimmy/trim/  shared 29-test suite
+│   └── test/java/network/vonix/trimmy/trim/  shared 36-test suite
 ├── scripts/
-│   ├── generate-lanes.py                  generates every lane from shared/ + templates
+│   ├── generate-lanes.py                  generates every mod lane from shared/ + templates
+│   ├── generate-paper.py                  generates the Paper/Spigot lane from shared/
 │   └── templates/                         TrimmyCommand.java.tmpl, WorldTarget.java.tmpl
 ├── trimmy-1.18.2-fabric-forge/    common/ + fabric/ + forge/
 ├── trimmy-1.19.2-fabric-forge/    common/ + fabric/ + forge/
 ├── trimmy-1.20.1-fabric-forge/    common/ + fabric/ + forge/
 ├── trimmy-1.21.1-fabric-neoforge/ common/ + fabric/ + neoforge/
 ├── trimmy-26.1.2-neoforge/        standalone NeoForge/ModDevGradle project
-└── .github/workflows/             build.yml (9-lane CI) + release.yml (9-asset release)
+├── trimmy-paper/                  standalone Paper/Spigot plugin (Bukkit API 1.18.2)
+└── .github/workflows/             build.yml (10-lane CI) + release.yml (10-asset release)
 ```
 
 Each generated lane contains the shared core plus version-specific files:
@@ -64,7 +67,7 @@ metadata (`environment: server` / `displayTest = "IGNORE_SERVER_VERSION"`).
 | `trim/TrimJob` | Region-level trim and dry-run engine |
 | `trim/TrimShapes` | Chunk-aligned `square`/`circle` selections |
 | `trim/InhabitedTimeFilter`/`TrimOptions`/`TrimResult` | Filter, command token parser, counters |
-| `trim/ClaimIndex` + four provider readers + `SnbtParser` | Fail-closed claim protection |
+| `trim/ClaimIndex` + mod providers (`FlanClaims`, `OpenPartiesClaims`, `FtbChunksClaims`, `ClaimChunkClaims`, `CadmusClaims`, `ForcedChunksClaims`) + `GriefPreventionClaims` + `SnbtParser` | Fail-closed claim and force-load protection |
 
 ## Component view
 
@@ -233,10 +236,13 @@ LongArray):
 ## Claim loading
 
 `ClaimIndex.load(worldDirectory, dimensionDirectory, dimensionId)` runs before the
-trim engine and loads all four providers. Each provider returns a `BitSet`-per-
-region map (`regionKey = (regionX << 32) | regionZ`) for O(1) chunk lookup;
-`ClaimIndex` ORs the providers. Provider failures abort the whole trim/dry-run with
-a message naming the provider. See [CLAIM-PROTECTION.md](CLAIM-PROTECTION.md).
+trim engine and loads all mod providers plus force-loaded chunks (`flan`, `opac`,
+`ftbchunks`, `claimchunk`, `cadmus`, `forceload`). Each provider returns a
+`BitSet`-per-region map (`regionKey = (regionX << 32) | regionZ`) for O(1) chunk
+lookup; `ClaimIndex` ORs the providers. Provider failures abort the whole
+trim/dry-run with a message naming the provider. The Paper plugin adds
+GriefPrevention and `claims.json` providers through `ClaimIndex.combine(...)`. See
+[CLAIM-PROTECTION.md](CLAIM-PROTECTION.md).
 
 ## Region cache eviction (per lane)
 
@@ -263,6 +269,7 @@ Per-lane implementation:
 | 1.21.1 NeoForge | `accesstransformer.cfg` opening official-named fields (`worker`, `storage`, `regionCache`, `simpleRegionStorage`, `entityManager`, `permanentStorage`) |
 | 1.18.2–1.21.1 Fabric | `@Mixin` `@Accessor` interfaces in `network.vonix.trimmy.fabric.mixin` + `trimmy.mixins.json` (intermediary-safe) |
 | 26.1.2 NeoForge | Best-effort reflection over the same cache chain; safely no-ops if internals changed |
+| Paper/Spigot plugin | No NMS/cache eviction; documentation requires `save-off` + immediate restart after a real trim |
 
 `RegionFile.close()` pads/forces the file but does not write the header, so closing
 the cached handles is safe. Eviction is best-effort; failures are swallowed so a
@@ -279,12 +286,15 @@ update `TRIMMY_CLAIMS` documentation.
 
 ### Port to another loader / Minecraft version
 
-Lanes are generated from `shared/` by `scripts/generate-lanes.py` (see
-[DEVELOPMENT.md](DEVELOPMENT.md)). The shared packages use only Java 17 standard
-library, except `platform/RegionCacheHandler` which references `ServerLevel`; the
-generator writes `TrimmyCommand`/`WorldTarget` per MC version for API differences
-(Component/sendSuccess, permission API, `dimension().location()` vs
-`dimension().identifier()`).
+Lanes are generated from `shared/` by `scripts/generate-lanes.py` and
+`scripts/generate-paper.py` (see [DEVELOPMENT.md](DEVELOPMENT.md)). The shared
+packages use only Java 17 standard library, except `platform/RegionCacheHandler`
+which references `ServerLevel`; the generator writes `TrimmyCommand`/`WorldTarget`
+per MC version for API differences (Component/sendSuccess, permission API,
+`dimension().location()` vs `dimension().identifier()`). The Paper lane copies only
+the pure core packages (`data/`, `region/`, `trim/`, `TrimmyConfig`) and adds a
+Bukkit command executor/runtime in `network.vonix.trimmy.paper` (`TrimmyPlugin`,
+`PaperTrimmy`, `PaperClaimsFile`).
 
 A new lane needs:
 

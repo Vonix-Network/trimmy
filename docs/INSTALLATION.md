@@ -2,20 +2,20 @@
 
 ## Choose your lane jar
 
-Trimmy 1.1.0 ships one jar per Minecraft/loader lane. Use the jar matching the exact
+Trimmy 1.2.0 ships one jar per Minecraft/loader lane. Use the jar matching the exact
 Minecraft version and loader of your server:
 
 | Server | Jar to install | Extra dependency |
 | --- | --- | --- |
-| Minecraft 1.18.2 Forge | `trimmy-1.18.2-forge-1.1.0.jar` | — |
-| Minecraft 1.18.2 Fabric | `trimmy-1.18.2-fabric-1.1.0.jar` | Fabric API |
-| Minecraft 1.19.2 Forge | `trimmy-1.19.2-forge-1.1.0.jar` | — |
-| Minecraft 1.19.2 Fabric | `trimmy-1.19.2-fabric-1.1.0.jar` | Fabric API |
-| Minecraft 1.20.1 Forge | `trimmy-1.20.1-forge-1.1.0.jar` | — |
-| Minecraft 1.20.1 Fabric | `trimmy-1.20.1-fabric-1.1.0.jar` | Fabric API |
-| Minecraft 1.21.1 NeoForge | `trimmy-1.21.1-neoforge-1.1.0.jar` | — |
-| Minecraft 1.21.1 Fabric | `trimmy-1.21.1-fabric-1.1.0.jar` | Fabric API |
-| Minecraft 26.1.2 NeoForge | `trimmy-26.1.2-neoforge-1.1.0.jar` | — |
+| Minecraft 1.18.2 Forge | `trimmy-1.18.2-forge-1.2.0.jar` | — |
+| Minecraft 1.18.2 Fabric | `trimmy-1.18.2-fabric-1.2.0.jar` | Fabric API |
+| Minecraft 1.19.2 Forge | `trimmy-1.19.2-forge-1.2.0.jar` | — |
+| Minecraft 1.19.2 Fabric | `trimmy-1.19.2-fabric-1.2.0.jar` | Fabric API |
+| Minecraft 1.20.1 Forge | `trimmy-1.20.1-forge-1.2.0.jar` | — |
+| Minecraft 1.20.1 Fabric | `trimmy-1.20.1-fabric-1.2.0.jar` | Fabric API |
+| Minecraft 1.21.1 NeoForge | `trimmy-1.21.1-neoforge-1.2.0.jar` | — |
+| Minecraft 1.21.1 Fabric | `trimmy-1.21.1-fabric-1.2.0.jar` | Fabric API |
+| Minecraft 26.1.2 NeoForge | `trimmy-26.1.2-neoforge-1.2.0.jar` | — |
 
 Java requirements: **17** for 1.18.2/1.19.2/1.20.1 lanes, **21** for 1.21.1,
 **25** for 26.1.2.
@@ -48,12 +48,31 @@ Trimmy adds no blocks, items, entities, networking, or client screens.
 5. Confirm the log contains a line like:
 
    ```text
-   [trimmy/]: Trimmy 1.1.0 ready (threshold=6000 ticks, confirmTimeout=60s)
+   [trimmy/]: Trimmy 1.2.0 ready (threshold=6000 ticks, confirmTimeout=60s)
    ```
 
 6. Trimmy creates `config/trimmy.json` in the server's config directory on first
    startup. Review it if you want a different default threshold or confirmation
    timeout ([CONFIGURATION.md](CONFIGURATION.md)).
+
+## Install — Paper/Spigot plugin
+
+1. Download `trimmy-paper-1.2.0.jar` from GitHub Releases.
+2. Stop the server and place it in `plugins/` (Java 17+, Paper/Spigot 1.18.2–1.21.x).
+3. Start the server. Trimmy creates `plugins/Trimmy/trimmy.json`.
+4. Run `/trimmy status` from console; claim providers `griefprevention` and
+   `claimsfile` are included alongside force-loaded chunk protection (`forceload`).
+5. Optional: add custom protected boxes to `plugins/Trimmy/claims.json` (see
+   [CLAIM-PROTECTION.md](CLAIM-PROTECTION.md)).
+6. Use `save-all flush`, `save-off`, dry-run, trim, `confirm`, then restart the
+   server as for mod lanes. The plugin does not evict Paper's internal region cache;
+   restart immediately after a real trim.
+
+## Install — Quilt
+
+Use the matching Fabric jar (`trimmy-<mc>-fabric-1.2.0.jar`) with Quilted Fabric API
+on Quilt. Trimmy has no Quilt-specific code; the Fabric jar's server-only metadata
+applies.
 
 ## Verify the installation
 

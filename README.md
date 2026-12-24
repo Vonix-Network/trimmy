@@ -9,8 +9,9 @@ claimed chunk safe. No world download, no client mod, no external services.
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.18.2%20%E2%80%93%2026.1.2-62B47A.png)
 
-> **Current release:** 1.1.0 — all nine VSU-style lanes built by CI:
-> 1.18.2/1.19.2/1.20.1 Fabric + Forge, 1.21.1 Fabric + NeoForge, 26.1.2 NeoForge.
+> **Current release:** 1.2.0 — all ten VSU-style instance lanes plus a
+> **Paper/Spigot plugin** lane built by CI: 1.18.2/1.19.2/1.20.1 Fabric + Forge,
+> 1.21.1 Fabric + NeoForge, 26.1.2 NeoForge, and Paper/Spigot 1.18.2–1.21.x.
 
 ---
 
@@ -18,17 +19,27 @@ claimed chunk safe. No world download, no client mod, no external services.
 
 | Minecraft | Forge | NeoForge | Fabric | Java | Jar pattern |
 | --- | --- | --- | --- | --- | --- |
-| 1.18.2 | ✅ | — | ✅ | 17 | `trimmy-1.18.2-<loader>-1.1.0.jar` |
-| 1.19.2 | ✅ | — | ✅ | 17 | `trimmy-1.19.2-<loader>-1.1.0.jar` |
-| 1.20.1 | ✅ | — | ✅ | 17 | `trimmy-1.20.1-<loader>-1.1.0.jar` |
-| 1.21.1 | — | ✅ | ✅ | 21 | `trimmy-1.21.1-<loader>-1.1.0.jar` |
-| 26.1.2 | — | ✅ | — | 25 | `trimmy-26.1.2-neoforge-1.1.0.jar` |
+| 1.18.2 | ✅ | — | ✅ | 17 | `trimmy-1.18.2-<loader>-1.2.0.jar` |
+| 1.19.2 | ✅ | — | ✅ | 17 | `trimmy-1.19.2-<loader>-1.2.0.jar` |
+| 1.20.1 | ✅ | — | ✅ | 17 | `trimmy-1.20.1-<loader>-1.2.0.jar` |
+| 1.21.1 | — | ✅ | ✅ | 21 | `trimmy-1.21.1-<loader>-1.2.0.jar` |
+| 26.1.2 | — | ✅ | — | 25 | `trimmy-26.1.2-neoforge-1.2.0.jar` |
+
+**Paper / Spigot plugin:** `trimmy-paper-1.2.0.jar` — one Bukkit plugin jar for
+Paper/Spigot servers on Minecraft 1.18.2–1.21.x (compiled against Bukkit 1.18.2 API,
+Java 17). Install in `plugins/`, configure `plugins/Trimmy/trimmy.json`, and use
+Bukkit world names (`world`, `world_nether`, `world_the_end`, `all`) or dimension
+aliases (`minecraft:overworld`, `minecraft:the_nether`, `minecraft:the_end`).
+
+**Quilt:** use the matching Fabric jar with Quilted Fabric API; no separate Quilt
+build is required.
 
 Every lane is **server-side only**: clients do not need Trimmy. Fabric lanes depend
 on Fabric API for command registration; Forge/NeoForge lanes have no extra mod
 dependencies. The repository layout follows Vonix Server Utilities (VSU): one
 directory per Minecraft version containing shared `common/` code plus loader-specific
-modules, with the 26.1.2 lane as a standalone NeoForge/ModDevGradle project.
+modules, with the 26.1.2 lane as a standalone NeoForge/ModDevGradle project and the
+Paper plugin as a separate Bukkit API project sharing the same pure core.
 
 ## Why Trimmy
 
@@ -40,8 +51,9 @@ server itself**:
 - **Server-side** — no world download, no client installation; clients connect normally.
 - **Filter by inhabited time** — by default deletes only chunks with
   `InhabitedTime <= 6000` ticks (5 minutes), configurable globally or per command.
-- **Claim-aware by design** — reads the claim stores of the four most popular
-  claim mods directly from disk and never deletes a claimed chunk.
+- **Claim-aware by design** — reads Flan, Open Parties and Claims, FTB Chunks,
+  ClaimChunk, Cadmus, GriefPrevention, force-loaded chunks and an optional
+  `claims.json` file directly from disk and never deletes a protected chunk.
 - **Dry-run first** — scan-only mode reports exactly what would be deleted and writes
   nothing; the shipped workflow requires approving those numbers before a real trim.
 - **Fail-closed** — unreadable claim data aborts the trim before deleting anything;
@@ -55,21 +67,23 @@ server itself**:
 | --- | --- |
 | Filter | `InhabitedTime` range filter, inclusive, default `<= 6000` ticks; `ticks`, `inhabited=N`, `inhabited=min..max`, `s/m/h/d` suffixes |
 | Selection | Chunk-aligned `square` / `circle` shapes, `inside` / `outside`, all dimensions or one dimension |
-| Claim protection | Flan 1.11.x, Open Parties and Claims, FTB Chunks 1.18.x, ClaimChunk; fail-closed; claimed chunks block whole-region deletion |
+| Claim protection | Flan 1.11.x, Open Parties and Claims, FTB Chunks 1.18.x, ClaimChunk, Cadmus (1.x/2.x), GriefPrevention (Paper flat-file), force-loaded chunks (`chunks.dat`), optional `claims.json`; fail-closed; protected chunks block whole-region deletion |
 | Dry-run | Scan-only, byte-identical files verified, per-dimension and total machine-readable summary lines |
 | Confirmation | Warning prompt with filter/claims summary, `/trimmy confirm` within 60 seconds (configurable), `/trimmy cancel` |
 | Region engine | Zero location entries in region + POI + entity files, delete external `.mcc`, remove whole regions when all 1024 positions qualify, skip unreadable regions |
-| Server safety | Single worker thread, one trim at a time, region cache eviction on the server thread after a real trim |
+| Server safety | Single worker thread, one trim at a time, region cache eviction on the server thread after a real trim (mod lanes); Paper/Spigot plugin recommends immediate restart |
 | Operations | `/trimmy status`, `/trimmy reload`, JSON config, structured console markers (`TRIMMY_STATUS`, `TRIMMY_CLAIMS`, `TRIMMY_SCAN`, `TRIMMY_SCAN_TOTAL`, `TRIMMY_RESULT`) |
 
 ## Quick start
 
 1. Pick the jar matching your server's Minecraft version and loader from
    [GitHub Releases](https://github.com/Vonix-Network/trimmy/releases/latest)
-   (e.g. `trimmy-1.18.2-forge-1.1.0.jar` for Claws of Berk or
-   `trimmy-1.21.1-neoforge-1.1.0.jar` for the Vonix NeoForge 1.21.1 servers).
+   (e.g. `trimmy-1.18.2-forge-1.2.0.jar` for Claws of Berk or
+   `trimmy-1.21.1-neoforge-1.2.0.jar` for the Vonix NeoForge 1.21.1 servers).
 2. Drop it into the server's `mods/` folder (Fabric servers also need Fabric API).
-3. Restart the server. Trimmy creates `config/trimmy.json` with safe defaults.
+   For Paper/Spigot, place `trimmy-paper-1.2.0.jar` in `plugins/` instead.
+3. Restart the server. Trimmy creates `config/trimmy.json` (mods) or
+   `plugins/Trimmy/trimmy.json` (Paper) with safe defaults.
 4. From the server console (no leading slash), flush and scan:
 
 ```text
@@ -109,13 +123,17 @@ dependency on any claim mod, and no requirement that the claim mod be installed:
 | **Open Parties and Claims** | 1.18.2 NBT layout (0.7+ through 0.34.x schema) | `<world>/data/openpartiesandclaims/player-claims/*.nbt` | Supported, tested |
 | **FTB Chunks** | 1.18.x team SNBT | `<world>/ftbchunks/*.snbt` | Supported, tested |
 | **ClaimChunk** (Lupicus) | `claimchunk.dat` version 100 | `<world>/data/claimchunk.dat` | Supported, tested |
-| Cadmus | 1.19.4+ | — | [Roadmap](docs/ROADMAP.md) |
-| Bukkit/Paper claim plugins | — | — | Out of scope for this mod |
+| **Cadmus** | 1.19.4+ (1.x `p:/t:/a:` and 2.x provider layouts) | `<dimension>/data/cadmus_claims.dat` | Supported, tested |
+| **Force-loaded chunks** | Vanilla `/forceload` + Forge/NeoForge | `<dimension>/data/chunks.dat` | Supported, tested |
+| **GriefPrevention** | Paper/Spigot flat-file claims | `<plugins>/GriefPreventionData/ClaimData/*.yml` | Supported by Paper plugin, tested |
+| **Generic claims file** | Paper plugin optional JSON | `plugins/Trimmy/claims.json` | Supported by Paper plugin |
 
-Any malformed claim file aborts the trim before a chunk is touched. Claimed
-positions always block whole-region deletion. Claim readers use the same on-disk
-formats across all lanes; per-version claim mod releases should be verified with
-`trimmy status` before a real trim. Details and schemas:
+Any malformed claim file aborts the trim before a chunk is touched. Protected
+positions always block whole-region deletion. Other Bukkit claim plugins
+(Towny, Residence, Lands, RedProtect, WorldGuard) are planned; see
+[Roadmap](docs/ROADMAP.md). Claim readers use the same on-disk formats across all
+lanes; per-version claim mod releases should be verified with `trimmy status`
+before a real trim. Details and schemas:
 [docs/CLAIM-PROTECTION.md](docs/CLAIM-PROTECTION.md).
 
 ## Commands
@@ -130,13 +148,17 @@ formats across all lanes; per-version claim mod releases should be verified with
 | `/trimmy reload` | Reload `config/trimmy.json` |
 
 All commands require operator permission (level 4; NeoForge 26.1.2 uses the new
-permission-set API equivalent). In-game use a leading slash; in the server console
-omit it. `all` is only allowed with `dry-run`. Full syntax, argument rules and
-examples: [docs/COMMANDS.md](docs/COMMANDS.md).
+permission-set API equivalent; Paper/Spigot uses permission `trimmy.admin`, default
+op). In-game use a leading slash; in the server console omit it. `all` is only
+allowed with `dry-run`. On Paper/Spigot, `<dimension>` is a Bukkit world name
+(`world`, `world_nether`, `world_the_end`, custom worlds) or the
+`minecraft:overworld` / `minecraft:the_nether` / `minecraft:the_end` aliases. Full
+syntax, argument rules and examples: [docs/COMMANDS.md](docs/COMMANDS.md).
 
 ## Configuration
 
-`config/trimmy.json`:
+`config/trimmy.json` for mod lanes; `plugins/Trimmy/trimmy.json` for the Paper/Spigot
+plugin:
 
 ```json
 {
@@ -163,12 +185,12 @@ Full documentation lives in [`docs/`](docs/INDEX.md):
 | [Configuration](docs/CONFIGURATION.md) | `trimmy.json` fields, defaults, validation, reload semantics |
 | [Safety & Operations](docs/SAFETY.md) | Backup/dry-run/confirm workflow, `save-off`, spawn area caveat, rollback, limits |
 | [Architecture](docs/ARCHITECTURE.md) | Multi-lane layout, loader glue, execution flow, threading, region engine, counters |
-| [Compatibility](docs/COMPATIBILITY.md) | Full 9-lane matrix, tested stack, claim mod versions, world format |
-| [Testing](docs/TESTING.md) | Test strategy, 29-test inventory, 9-lane CI matrix, live server protocol |
+| [Compatibility](docs/COMPATIBILITY.md) | Full 10-lane matrix, tested stack, claim mod versions, world format |
+| [Testing](docs/TESTING.md) | Test strategy, 36-test inventory, 10-lane CI matrix, live server protocol |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common errors, skipped regions, claim aborts, spawn regen, diagnostics |
 | [Development](docs/DEVELOPMENT.md) | Lane generator, toolchains, clean-room policy, adding loaders/versions, release checklist |
 | [Roadmap](docs/ROADMAP.md) | Completed lane matrix and future claim-provider/feature work |
-| [Publishing](docs/PUBLISHING.md) | CurseForge/Modrinth/GitHub release metadata, 9-asset matrix checklist |
+| [Publishing](docs/PUBLISHING.md) | CurseForge/Modrinth/GitHub release metadata, 10-asset matrix checklist |
 | [CurseForge Kit](docs/CURSEFORGE.md) | Copy-paste project fields, full description, file metadata and changelog |
 | [Test Evidence](docs/TEST-EVIDENCE.md) | Recorded CI and live Forge 1.18.2 server evidence |
 
@@ -198,19 +220,21 @@ Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ```text
 trimmy/
 ├── shared/                        canonical loader-neutral Java core + tests
-├── scripts/generate-lanes.py      generates every lane from shared/ + templates
+├── scripts/generate-lanes.py      generates every mod lane from shared/ + templates
+├── scripts/generate-paper.py      generates the Paper/Spigot plugin lane from shared/
 ├── trimmy-1.18.2-fabric-forge/    common/ + fabric/ + forge/
 ├── trimmy-1.19.2-fabric-forge/    common/ + fabric/ + forge/
 ├── trimmy-1.20.1-fabric-forge/    common/ + fabric/ + forge/
 ├── trimmy-1.21.1-fabric-neoforge/ common/ + fabric/ + neoforge/
 ├── trimmy-26.1.2-neoforge/        standalone NeoForge/ModDevGradle lane
+├── trimmy-paper/                  standalone Paper/Spigot plugin lane (Bukkit API)
 ├── docs/                          full documentation
-└── .github/workflows/             build.yml (9-lane CI) + release.yml (9-asset release)
+└── .github/workflows/             build.yml (10-lane CI) + release.yml (10-asset release)
 ```
 
 ## Build
 
-Each lane is an independent Gradle project with its own wrapper; CI builds all nine
+Each lane is an independent Gradle project with its own wrapper; CI builds all ten
 lanes with JDK 17 (1.18–1.20), JDK 21 (1.21.1) and JDK 25 (26.1.2):
 
 ```bash
@@ -219,12 +243,15 @@ cd trimmy-1.18.2-fabric-forge && ./gradlew --no-daemon :common:test :fabric:buil
 cd trimmy-1.21.1-fabric-neoforge && ./gradlew --no-daemon :common:test :fabric:build :neoforge:build
 # Standalone 26.1.2 lane:
 cd trimmy-26.1.2-neoforge && ./gradlew --no-daemon test build
+# Paper/Spigot plugin lane:
+cd trimmy-paper && ./gradlew --no-daemon test build
 ```
 
 Regenerate all lanes after editing `shared/`:
 
 ```bash
 python3 scripts/generate-lanes.py
+python3 scripts/generate-paper.py
 ```
 
 Development details and the release checklist:

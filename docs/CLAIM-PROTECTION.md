@@ -27,14 +27,20 @@ claim mod to be installed or loaded.
 
 ## Supported providers (all lanes)
 
-Order in `TRIMMY_CLAIMS`: `flan`, `opac`, `ftbchunks`, `claimchunk`.
+Order in `TRIMMY_CLAIMS`: `flan`, `opac`, `ftbchunks`, `claimchunk`, `cadmus`,
+`forceload` (mod lanes); the Paper plugin additionally appends `griefprevention`,
+`claimsfile`.
 
-| Provider id | Mod | Version context | Storage path (per world) |
+| Provider id | Mod / source | Version context | Storage path |
 | --- | --- | --- | --- |
 | `flan` | [Flan](https://github.com/Flemmli97/Flan) | 1.11.x (tested 1.11.9) | `<dimension folder>/data/claims/*.json` |
 | `opac` | [Open Parties and Claims](https://github.com/thexaero/open-parties-and-claims) | 1.18.2 NBT layout (same schema through 0.34.x) | `<world>/data/openpartiesandclaims/player-claims/*.nbt` |
 | `ftbchunks` | [FTB Chunks](https://github.com/FTBTeam/FTB-Chunks) | 1.18.x team SNBT | `<world>/ftbchunks/*.snbt` (also checks `<world>/data/ftbchunks` if present) |
 | `claimchunk` | [ClaimChunk](https://github.com/Lupicus/ClaimChunk) | `claimchunk.dat` version 100 | `<world>/data/claimchunk.dat` |
+| `cadmus` | [Cadmus](https://github.com/terrarium-earth/Cadmus) | 1.19.4+ (1.x `p:`/`t:`/`a:` and 2.x provider layouts) | `<dimension folder>/data/cadmus_claims.dat` |
+| `forceload` | Vanilla `/forceload`, Forge/NeoForge chunk manager | 1.18+ | `<dimension folder>/data/chunks.dat` |
+| `griefprevention` | [GriefPrevention](https://github.com/GriefPrevention/GriefPrevention) flat-file data store (Paper plugin) | legacy/v16 YAML | `plugins/GriefPreventionData/ClaimData/*.yml` |
+| `claimsfile` | Trimmy generic JSON (Paper plugin) | optional | `plugins/Trimmy/claims.json` |
 
 Dimension folders: overworld `world/`, nether `world/DIM-1/`, end `world/DIM1/`,
 custom dimensions `world/dimensions/<namespace>/<path>/`.
@@ -46,6 +52,10 @@ requested dimension, not necessarily unique chunks:
 - OPAC: `positions` entries counted in the requested dimension.
 - FTB Chunks: chunk list entries counted in the requested dimension.
 - ClaimChunk: position entries counted in the requested dimension.
+- Cadmus: chunk positions in `cadmus_claims.dat` for the requested dimension.
+- Force-loaded chunks: entries in `data/chunks.dat` `Forced` array.
+- GriefPrevention: matching-world claim YAML files.
+- `claimsfile`: matching-world entries in `plugins/Trimmy/claims.json`.
 
 `skipped_claimed` during a scan counts **existing candidate chunks** whose position
 is claimed by at least one provider; duplicate claims across providers still count
@@ -239,15 +249,83 @@ size, out-of-range player/dimension index, or invalid dimension name length wrap
 
 ---
 
+## Cadmus (1.19.4+)
+
+### Path and format
+
+```text
+<dimension folder>/data/cadmus_claims.dat   (gzip NBT SavedData)
+```
+
+Supported layouts, all protected regardless of claim type:
+
+- **Cadmus 1.x** (`1.19.4`/`1.20.1`): root keys prefixed `p:`, `t:`, `a:` mapping to
+  `LONG_ARRAY` values of `BlockPos.asLong(chunkX, type, chunkZ)`, or legacy compounds
+  keyed by `ChunkPos.toLong` decimal strings.
+- **Cadmus 2.x** (`1.21+`): root keys are provider ids whose compounds map team UUIDs
+  to `LONG_ARRAY`s of `BlockPos.asLong(chunkX, loaded, chunkZ)`.
+
+`BlockPos.asLong` is unpacked as x (26-bit signed), z (26-bit signed), y/type/flags
+ignored. Malformed/unsupported entries throw and abort the trim.
+
+---
+
+## Force-loaded chunks (`forceload`)
+
+```text
+<dimension folder>/data/chunks.dat   (gzip NBT; root `data` compound with `Forced` long array)
+```
+
+Each long is `ChunkPos.asLong(x, z)` (`x` high 32 bits, `z` low 32 bits). Both the
+vanilla/Forge wrapped `data.Forced` layout and a direct root `Forced` array are
+accepted. Force-loaded chunks are never deleted, even if they have no claim mod
+protection.
+
+---
+
+## GriefPrevention (Paper/Spigot plugin)
+
+```text
+plugins/GriefPreventionData/ClaimData/*.yml
+```
+
+Each YAML file contains `Lesser Boundary Corner` and `Greater Boundary Corner`
+values formatted `world;x;y;z` (optionally quoted). Trimmy protects every chunk
+overlapping the rectangular block box for the requested Bukkit world. Missing
+directory means no GriefPrevention claims; malformed files abort fail-closed.
+SQLite/H2/MySQL GriefPrevention storage is not read directly.
+
+---
+
+## Generic `claims.json` (Paper/Spigot plugin)
+
+Optional file `plugins/Trimmy/claims.json`:
+
+```json
+[
+  {"world": "world", "minX": 0, "maxX": 15, "minZ": 0, "maxZ": 15},
+  {"world": "world", "minChunkX": 100, "maxChunkX": 110, "minChunkZ": -20, "maxChunkZ": -10}
+]
+```
+
+Block bounds are inclusive; chunks use `floorDiv(block, 16)` semantics. Malformed
+JSON or non-numeric bounds abort fail-closed.
+
+---
+
 ## Combining providers
 
-`ClaimIndex.load(worldDirectory, dimensionDirectory, dimensionId)` loads all four
+`ClaimIndex.load(worldDirectory, dimensionDirectory, dimensionId)` loads the mod
 providers in order:
 
 1. Flan
 2. Open Parties and Claims
 3. FTB Chunks
 4. ClaimChunk
+5. Cadmus
+6. Force-loaded chunks (`forceload`)
+
+The Paper plugin starts from this index plus GriefPrevention and `claimsfile`.
 
 Any provider throwing an `IOException` aborts the load; the command message names
 the provider (wrapped as `<Provider>: <detail>`). All loaded providers are queried
@@ -276,9 +354,9 @@ claim mod.
 
 ## Not currently protected
 
-- **Cadmus** (1.19.4+): planned; no 1.18.2 version exists. See [ROADMAP.md](ROADMAP.md).
-- **Bukkit/Paper claim plugins** (GriefPrevention, Towny, Lands, etc.): out of scope
-  for this Forge mod.
-- Custom/private claim systems: not recognized. If you use a custom claim system,
-  either add a `ChunkClaims` provider before a real trim or keep a safety margin
-  around claimed areas.
+- Other Bukkit/Paper claim plugins (Towny, Residence, Lands, RedProtect, WorldGuard)
+  and non-flat-file GriefPrevention storage (SQLite/H2/MySQL): planned; use
+  `plugins/Trimmy/claims.json` in the meantime. See [ROADMAP.md](ROADMAP.md).
+- Custom/private claim systems: not recognized. Add a `ChunkClaims` provider or
+  `claims.json` entries before a real trim, or keep a safety margin around claimed
+  areas.

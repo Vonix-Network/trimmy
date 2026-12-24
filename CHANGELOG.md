@@ -2,6 +2,31 @@
 
 All notable changes to Trimmy are documented here. Versioning follows semver.
 
+## [1.2.0] — 2026-12-24
+
+Broader server coverage: Paper/Spigot plugin lane, Cadmus and GriefPrevention claim
+protection, force-loaded chunk protection, and `claims.json` support.
+
+### Added
+- **Paper/Spigot plugin lane** `trimmy-paper/` (`trimmy-paper-1.2.0.jar`) sharing
+  the pure core: `/trimmy` commands, `plugins/Trimmy/trimmy.json`, same
+  `TRIMMY_*` markers, GriefPrevention flat-file claim reader (`griefprevention`),
+  optional generic `plugins/Trimmy/claims.json` reader (`claimsfile`).
+- **Cadmus claim provider** (`cadmus`): Cadmus 1.x `p:`/`t:`/`a:` long-array and
+  legacy compound layouts, and Cadmus 2.x provider→team→long-array layout.
+- **Force-loaded chunk provider** (`forceload`): protects vanilla `/forceload` and
+  Forge/NeoForge forced chunks from `<dimension>/data/chunks.dat`.
+- **GriefPrevention provider** (`griefprevention`) for the Paper plugin.
+- Ten-lane CI matrix and ten-asset release workflow (`SHA256SUMS`), including
+  `trimmy-paper-1.2.0.jar`.
+- Quilt compatibility note: use the Fabric jar with Quilted Fabric API.
+- 36 unit tests per lane (Cadmus, force-loaded chunks, GriefPrevention coverage).
+
+### Documentation
+- Expanded repository documentation (`docs/`), contribution/security/support
+  policies, issue and pull-request templates, editor/git attributes.
+- Added CurseForge/Modrinth publishing checklist and CurseForge submission kit.
+
 ## [1.1.0] — 2026-12-24
 
 VSU-style multi-lane release: all nine Minecraft/loader cells build and test in CI.
@@ -35,10 +60,10 @@ VSU-style multi-lane release: all nine Minecraft/loader cells build and test in 
 
 ## [Unreleased]
 
-### Documentation
-- Expanded repository documentation (`docs/`), contribution/security/support
-  policies, issue and pull-request templates, editor/git attributes.
-- Added CurseForge/Modrinth publishing checklist.
+### Roadmap
+- Larger version/loader matrix (1.16.5/1.17.1, 1.20.4/1.20.6, Forge 1.21.1),
+  additional Paper claim plugins (Towny, Residence, Lands, RedProtect, WorldGuard),
+  standalone offline CLI.
 
 ## [1.0.0] — 2026-12-23
 
