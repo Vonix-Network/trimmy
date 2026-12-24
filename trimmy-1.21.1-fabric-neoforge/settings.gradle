@@ -14,5 +14,6 @@ plugins {
 
 rootProject.name = 'trimmy-1.21.1'
 
+include 'common'
 include 'fabric'
 include 'neoforge'

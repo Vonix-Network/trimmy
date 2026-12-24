@@ -147,7 +147,7 @@ public final class TrimmyCommand {
                     if (available.length() > 0) {
                         available.append(", ");
                     }
-                    available.append(candidate.dimension().location());
+                    available.append(candidate.dimension().identifier());
                 }
                 send(source, "Unknown dimension '" + parts[0] + "'. Available: " + available + ", all");
                 return 0;

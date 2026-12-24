@@ -147,11 +147,14 @@ def command_source(mc: str) -> str:
     else:
         dim_expr = "level.dimension().location().toString()"
         requires = "source -> source.hasPermission(4)"
-    return (template
+    out = (template
             .replace("{COMPONENT_IMPORT}", comp_import)
             .replace("{SEND}", send)
             .replace("{DIMENSION_ID_EXPR}", dim_expr)
             .replace("{REQUIRES}", requires))
+    if mc == "26.1.2":
+        out = out.replace("candidate.dimension().location()", "candidate.dimension().identifier()")
+    return out
 
 
 def world_target_source(mc: str) -> str:
@@ -821,7 +824,7 @@ subprojects {{
 
 
 def settings_gradle(v: dict) -> str:
-    includes = "\n".join(f"include '{x}'" for x in v["loaders"])
+    includes = "\n".join(f"include '{x}'" for x in ["common"] + v["loaders"])
     return f'''pluginManagement {{
     repositories {{
         maven {{ url = 'https://maven.fabricmc.net/' }}
