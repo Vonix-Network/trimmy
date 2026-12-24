@@ -662,6 +662,7 @@ def generate():
     for sub in ["data", "region", "trim"]:
         shutil.copytree(src / sub, dst / sub)
     shutil.copy2(src / "TrimmyConfig.java", dst / "TrimmyConfig.java")
+    shutil.copy2(src / "TrimmyLog.java", dst / "TrimmyLog.java")
     # tests
     shutil.copytree(SHARED / "test/java/network/vonix/trimmy/trim",
                     LANE / "src/test/java/network/vonix/trimmy/trim")
