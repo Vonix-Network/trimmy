@@ -54,18 +54,20 @@ public final class RegionFileReader implements Closeable {
         final int sectorOffset = location >>> 8;
         final int sectorCount = location & 0xFF;
         if (sectorOffset < 2 || sectorCount < 1
-                || (long) (sectorOffset + sectorCount) * SECTOR_BYTES > fileLength) {
+                || (long) sectorOffset * SECTOR_BYTES + 5L > fileLength) {
             throw new IOException("invalid region location entry in slot " + slot + " of " + file
                     + " (offset=" + sectorOffset + ", sectors=" + sectorCount + ", fileLength=" + fileLength + ")");
         }
-        raf.seek((long) sectorOffset * SECTOR_BYTES);
+        final long sectorStart = (long) sectorOffset * SECTOR_BYTES;
+        raf.seek(sectorStart);
         final int length = raf.readInt();
         final int compression = raf.readUnsignedByte();
         if (length < 1) {
             throw new IOException("invalid chunk length in slot " + slot + " of " + file);
         }
-        if ((compression & 0x80) == 0 && (long) length + 4L > (long) sectorCount * SECTOR_BYTES) {
-            throw new IOException("chunk payload exceeds allocated sectors in slot " + slot + " of " + file);
+        if ((compression & 0x80) == 0 && sectorStart + 4L + length > fileLength) {
+            throw new IOException("chunk payload exceeds end of file in slot " + slot + " of " + file
+                    + " (length=" + length + ", sectors=" + sectorCount + ", fileLength=" + fileLength + ")");
         }
     }
 
@@ -102,7 +104,11 @@ public final class RegionFileReader implements Closeable {
         }
         final int sectorOffset = location >>> 8;
         final int sectorCount = location & 0xFF;
-        raf.seek((long) sectorOffset * SECTOR_BYTES);
+        final long sectorStart = (long) sectorOffset * SECTOR_BYTES;
+        if (sectorStart + 5L > fileLength) {
+            throw new IOException("truncated chunk header for chunk " + chunkX + "," + chunkZ);
+        }
+        raf.seek(sectorStart);
         final int length = raf.readInt();
         final int compressionByte = raf.readUnsignedByte();
         final int compression = compressionByte & 0x7F;
@@ -117,8 +123,9 @@ public final class RegionFileReader implements Closeable {
             }
             compressed = Files.readAllBytes(external);
         } else {
-            if ((long) length + 4L > (long) sectorCount * SECTOR_BYTES) {
-                throw new IOException("chunk payload exceeds allocated sectors for chunk " + chunkX + "," + chunkZ);
+            if (sectorStart + 4L + length > fileLength) {
+                throw new IOException("chunk payload exceeds end of file for chunk " + chunkX + "," + chunkZ
+                        + " (length=" + length + ", sectors=" + sectorCount + ", fileLength=" + fileLength + ")");
             }
             compressed = new byte[length - 1];
             raf.readFully(compressed);

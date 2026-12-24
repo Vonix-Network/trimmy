@@ -37,5 +37,6 @@ backups publicly.
 
 ## Supported versions
 
-Only the latest 1.0.x release on Minecraft 1.18.2 / Forge 40.2.x is supported.
-Other loaders/versions are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
+Only the latest 1.1.x release across the nine supported lanes (1.18.2/1.19.2/1.20.1
+Fabric+Forge, 1.21.1 Fabric+NeoForge, 26.1.2 NeoForge) is supported. Future lanes
+are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).

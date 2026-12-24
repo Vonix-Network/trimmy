@@ -12,14 +12,14 @@ body:
     attributes:
       label: Trimmy version
       description: Release tag or `/trimmy` output
-      placeholder: "1.0.0"
+      placeholder: "1.1.0"
     validations:
       required: true
   - type: input
     id: mc-forge-java
     attributes:
-      label: Minecraft / Forge / Java
-      placeholder: "1.18.2 / Forge 40.2.17 / Java 17.0.x"
+      label: Minecraft / Forge / NeoForge / Fabric / Java
+      placeholder: "1.18.2 / Forge 40.3.11 / Java 17.0.x"
     validations:
       required: true
   - type: input

@@ -4,11 +4,12 @@
 
 | Version | Supported |
 | --- | --- |
-| 1.0.x | Yes |
+| 1.1.x (all nine lanes) | Yes |
 | < 1.0.0 | No (pre-release clean-room history removed) |
 
-Trimmy is a server-side Forge 1.18.2 mod. It has no network code, telemetry, or
-remote services, and does not bundle third-party libraries.
+Trimmy is a server-side Minecraft mod across nine lanes (Forge/Fabric/NeoForge,
+1.18.2–26.1.2). It has no network code, telemetry, or remote services, and does
+not bundle third-party libraries.
 
 ## Reporting a vulnerability
 

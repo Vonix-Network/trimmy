@@ -197,6 +197,37 @@ public class TrimJobTest {
     }
 
     @Test
+    public void unpaddedFinalSectorIsAccepted() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        final Path region = TestWorlds.writeRegion(regionDir, 0, 0,
+                new TestWorlds.Entry(1, 100),
+                new TestWorlds.Entry(2, 7000));
+        final byte[] bytes = Files.readAllBytes(region);
+        // Last chunk is in slot 2: trim its trailing zero padding to a non-4KiB-aligned file size.
+        final int location = ((bytes[8] & 0xFF) << 24) | ((bytes[9] & 0xFF) << 16)
+                | ((bytes[10] & 0xFF) << 8) | (bytes[11] & 0xFF);
+        final int sectorOffset = location >>> 8;
+        final int payloadLength = ((bytes[sectorOffset * 4096] & 0xFF) << 24)
+                | ((bytes[sectorOffset * 4096 + 1] & 0xFF) << 16)
+                | ((bytes[sectorOffset * 4096 + 2] & 0xFF) << 8)
+                | (bytes[sectorOffset * 4096 + 3] & 0xFF);
+        final int end = sectorOffset * 4096 + 4 + payloadLength;
+        assertTrue(end < bytes.length);
+        Files.write(region, java.util.Arrays.copyOf(bytes, end));
+        assertTrue(Files.size(region) % 4096 != 0);
+
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), false,
+                new InhabitedTimeFilter(6000), FlanClaims.EMPTY, false);
+        final TrimResult result = job.run(null);
+        assertEquals(1L, result.getChunksDeleted());
+        assertEquals(1L, result.getKeptInhabited());
+        assertEquals(0, result.getSkippedRegions());
+        assertFalse(hasChunk(region, 1, 0));
+        assertTrue(hasChunk(region, 2, 0));
+    }
+
+    @Test
     public void boundaryThresholdIsInclusiveAndUnreadableRegionIsSkippedFailSafe() throws IOException {
         final Path world = newWorld();
         final Path regionDir = world.resolve("region");

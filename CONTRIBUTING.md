@@ -59,12 +59,14 @@ and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Read [docs/CLAIM-PROTECTION.md](docs/CLAIM-PROTECTION.md) and follow the checklist in
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#adding-a-claim-provider):
 
-- Implement `ChunkClaims` (read-only, from disk, no compile-time dependency).
+- Implement `ChunkClaims` in `shared/main/java/network/vonix/trimmy/trim/`
+  (read-only, from disk, no compile-time dependency).
 - Fail closed on malformed/truncated data.
 - Wire into `ClaimIndex.load` with a provider-specific error prefix.
-- Add fixtures/tests (missing dir, malformed, negative coords, multi-dimension,
-  claimed chunk preserved by `TrimJobTest`).
-- Document path/schema and update `TRIMMY_CLAIMS` docs/README/CHANGELOG.
+- Add fixtures/tests under `shared/test/java/...` (missing dir, malformed, negative
+  coords, multi-dimension, claimed chunk preserved by `TrimJobTest`).
+- Run `python3 scripts/generate-lanes.py`, update docs (`CLAIM-PROTECTION`,
+  `COMMANDS`, `README`, `CHANGELOG`), and ensure the nine-lane CI passes.
 
 ## Porting to another loader/version
 
