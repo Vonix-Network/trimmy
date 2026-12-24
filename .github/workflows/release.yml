@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          JAR="$(find "$LOADER/build/libs" -maxdepth 1 -type f -name "trimmy-${MC}-${LOADER}-${VERSION}.jar" | sort | head -1)"
+          JAR="$(find . -type f -path '*/build/libs/*' -name "trimmy-${MC}-${LOADER}-${VERSION}.jar" ! -name '*sources*' ! -name '*dev*' ! -name '*shadow*' | sort | head -1)"
           test -f "$JAR"
           mkdir -p "$RUNNER_TEMP/release"
           NAME="trimmy-${MC}-${LOADER}-${VERSION}.jar"
