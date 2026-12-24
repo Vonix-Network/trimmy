@@ -5,36 +5,67 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: ${{ matrix.mc }} ${{ matrix.loader }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mc: '1.18.2', loader: 'fabric', dir: 'trimmy-1.18.2-fabric-forge', java: '17', tasks: ':common:test :fabric:build' }
+          - { mc: '1.18.2', loader: 'forge', dir: 'trimmy-1.18.2-fabric-forge', java: '17', tasks: ':common:test :forge:build' }
+          - { mc: '1.19.2', loader: 'fabric', dir: 'trimmy-1.19.2-fabric-forge', java: '17', tasks: ':common:test :fabric:build' }
+          - { mc: '1.19.2', loader: 'forge', dir: 'trimmy-1.19.2-fabric-forge', java: '17', tasks: ':common:test :forge:build' }
+          - { mc: '1.20.1', loader: 'fabric', dir: 'trimmy-1.20.1-fabric-forge', java: '17', tasks: ':common:test :fabric:build' }
+          - { mc: '1.20.1', loader: 'forge', dir: 'trimmy-1.20.1-fabric-forge', java: '17', tasks: ':common:test :forge:build' }
+          - { mc: '1.21.1', loader: 'fabric', dir: 'trimmy-1.21.1-fabric-neoforge', java: '21', tasks: ':common:test :fabric:build' }
+          - { mc: '1.21.1', loader: 'neoforge', dir: 'trimmy-1.21.1-fabric-neoforge', java: '21', tasks: ':common:test :neoforge:build' }
+          - { mc: '26.1.2', loader: 'neoforge', dir: 'trimmy-26.1.2-neoforge', java: '25', tasks: 'test build' }
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Set up JDK 17
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '${{ matrix.java }}'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Build and test
-        run: ./gradlew --no-daemon build test
-      - name: Show built jars
-        if: always()
-        run: find build/libs -maxdepth 1 -type f -name '*.jar' -printf '%p %s bytes\n' || true
-      - name: Upload Forge jar
+      - name: Build and test ${{ matrix.mc }} ${{ matrix.loader }}
+        working-directory: ${{ matrix.dir }}
+        run: ./gradlew --no-daemon ${{ matrix.tasks }}
+      - name: Stage built jar
+        if: success()
+        working-directory: ${{ matrix.dir }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          find . -path '*/build/libs/*.jar' \
+            ! -name '*sources*' ! -name '*dev*' ! -name '*shadow*' \
+            -exec cp {} out/ \;
+          ls -l out
+      - name: Upload jar
         uses: actions/upload-artifact@v4
         with:
-          name: trimmy-forge-1.18.2
-          path: build/libs/Trimmy-1.18.2-*.jar
+          name: trimmy-${{ matrix.mc }}-${{ matrix.loader }}
+          path: ${{ matrix.dir }}/out/*.jar
           if-no-files-found: error
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-report
+          name: test-report-${{ matrix.mc }}-${{ matrix.loader }}
           path: |
-            build/reports/tests/test/
-            build/test-results/test/
+            ${{ matrix.dir }}/common/build/reports/tests/test/
+            ${{ matrix.dir }}/common/build/test-results/test/
+            ${{ matrix.dir }}/build/reports/tests/test/
+            ${{ matrix.dir }}/build/test-results/test/
           if-no-files-found: ignore
