@@ -10,7 +10,7 @@ import network.vonix.trimmy.command.TrimmyCommand;
 public final class TrimmyFabric implements ModInitializer {
     @Override
     public void onInitialize() {
-        TrimmyCore.configure(FabricLoader.getInstance().getConfigDir(), new FabricRegionCacheHandler);
+        TrimmyCore.configure(FabricLoader.getInstance().getConfigDir(), new FabricRegionCacheHandler());
         ServerLifecycleEvents.SERVER_STARTING.register(server -> TrimmyCore.onServerStarting());
         CommandRegistrationCallback.EVENT.register((dispatcher, dedicated) -> TrimmyCommand.register(dispatcher));
     }

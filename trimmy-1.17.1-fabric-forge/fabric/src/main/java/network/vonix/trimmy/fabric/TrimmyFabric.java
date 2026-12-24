@@ -11,7 +11,7 @@ import network.vonix.trimmy.platform.NoopRegionCacheHandler;
 public final class TrimmyFabric implements ModInitializer {
     @Override
     public void onInitialize() {
-        TrimmyCore.configure(FabricLoader.getInstance().getConfigDir(), new NoopRegionCacheHandler);
+        TrimmyCore.configure(FabricLoader.getInstance().getConfigDir(), new NoopRegionCacheHandler());
         ServerLifecycleEvents.SERVER_STARTING.register(server -> TrimmyCore.onServerStarting());
         CommandRegistrationCallback.EVENT.register((dispatcher, dedicated) -> TrimmyCommand.register(dispatcher));
     }

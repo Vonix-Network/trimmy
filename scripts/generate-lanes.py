@@ -454,7 +454,7 @@ import network.vonix.trimmy.command.TrimmyCommand;
 public final class TrimmyFabric implements ModInitializer {{
     @Override
     public void onInitialize() {{
-        TrimmyCore.configure(FabricLoader.getInstance().getConfigDir(), new {handler});
+        TrimmyCore.configure(FabricLoader.getInstance().getConfigDir(), new {handler}());
         ServerLifecycleEvents.SERVER_STARTING.register(server -> TrimmyCore.onServerStarting());
 {cb_reg}
     }}
@@ -673,7 +673,7 @@ import network.vonix.trimmy.command.TrimmyCommand;
 @Mod(TrimmyCore.MOD_ID)
 public final class TrimmyForge {
     public TrimmyForge() {
-        TrimmyCore.configure(FMLPaths.CONFIGDIR.get(), new {handler});
+        TrimmyCore.configure(FMLPaths.CONFIGDIR.get(), new {handler}());
         MinecraftForge.EVENT_BUS.register(this);
     }
 
@@ -834,6 +834,8 @@ subprojects {{
 
     repositories {{
         mavenCentral()
+        maven {{ url = 'https://libraries.minecraft.net/' }}
+        maven {{ url = 'https://maven.fabricmc.net/' }}
     }}
 
     loom {{

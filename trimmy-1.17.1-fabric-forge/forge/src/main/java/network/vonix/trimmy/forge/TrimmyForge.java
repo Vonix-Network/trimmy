@@ -13,7 +13,7 @@ import network.vonix.trimmy.platform.NoopRegionCacheHandler;
 @Mod(TrimmyCore.MOD_ID)
 public final class TrimmyForge {
     public TrimmyForge() {
-        TrimmyCore.configure(FMLPaths.CONFIGDIR.get(), new NoopRegionCacheHandler);
+        TrimmyCore.configure(FMLPaths.CONFIGDIR.get(), new NoopRegionCacheHandler());
         MinecraftForge.EVENT_BUS.register(this);
     }
 
