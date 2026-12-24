@@ -1,0 +1,54 @@
+plugins {
+    id "net.neoforged.moddev" version "2.0.140"
+    id "maven-publish"
+}
+
+version = mod_version
+group = maven_group
+
+base {
+    archivesName = "trimmy-${minecraft_version}-neoforge"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    withSourcesJar()
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    testRuntimeOnly "org.slf4j:slf4j-nop:2.0.13"
+}
+
+neoForge {
+    version = neoforge_version
+    runs {
+        server {
+            server()
+            gameDirectory = project.file("runs/server")
+        }
+    }
+    mods {
+        trimmy {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand version: project.version
+    }
+}
+
+tasks.named("test") {
+    useJUnit()
+    testLogging {
+        events "passed", "skipped", "failed"
+    }
+}

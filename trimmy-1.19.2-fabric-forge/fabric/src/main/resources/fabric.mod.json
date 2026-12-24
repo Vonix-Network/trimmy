@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "trimmy",
+  "version": "${version}",
+  "name": "Trimmy",
+  "description": "Server-side world trim mod by Vonix Network: inhabited-time filter, dry-run and claim protection for Flan, Open Parties and Claims, FTB Chunks and ClaimChunk.",
+  "authors": ["Vonix Network"],
+  "contact": {"sources": "https://github.com/Vonix-Network/trimmy", "issues": "https://github.com/Vonix-Network/trimmy/issues"},
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {"main": ["network.vonix.trimmy.fabric.TrimmyFabric"]},
+  "mixins": ["trimmy.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.19.2",
+    "minecraft": "~1.19.2",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}

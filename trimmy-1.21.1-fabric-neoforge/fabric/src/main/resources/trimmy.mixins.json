@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "network.vonix.trimmy.fabric.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ChunkStorageAccessor",
+    "IOWorkerAccessor",
+    "RegionFileStorageAccessor",
+    "ServerLevelAccessor",
+    "PersistentEntitySectionManagerAccessor",
+    "SectionStorageAccessor",
+    "EntityStorageAccessor",
+    "SimpleRegionStorageAccessor"
+  ],
+  "client": [],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
