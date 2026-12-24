@@ -20,6 +20,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { mc: '1.16.5', loader: 'fabric', dir: 'trimmy-1.16.5-fabric-forge', java: '17', tasks: ':common:test :fabric:build' }
+          - { mc: '1.16.5', loader: 'forge', dir: 'trimmy-1.16.5-fabric-forge', java: '17', tasks: ':common:test :forge:build' }
+          - { mc: '1.17.1', loader: 'fabric', dir: 'trimmy-1.17.1-fabric-forge', java: '17', tasks: ':common:test :fabric:build' }
+          - { mc: '1.17.1', loader: 'forge', dir: 'trimmy-1.17.1-fabric-forge', java: '17', tasks: ':common:test :forge:build' }
           - { mc: '1.18.2', loader: 'fabric', dir: 'trimmy-1.18.2-fabric-forge', java: '17', tasks: ':common:test :fabric:build' }
           - { mc: '1.18.2', loader: 'forge', dir: 'trimmy-1.18.2-fabric-forge', java: '17', tasks: ':common:test :forge:build' }
           - { mc: '1.19.2', loader: 'fabric', dir: 'trimmy-1.19.2-fabric-forge', java: '17', tasks: ':common:test :fabric:build' }

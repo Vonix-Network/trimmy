@@ -42,7 +42,7 @@ public final class PaperTrimmy {
 
     public void execute(final CommandSender sender, final String[] args) {
         if (args.length == 0) {
-            send(sender, "Trimmy 1.2.0 — /trimmy status | trim <world|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload");
+            send(sender, "Trimmy 1.3.0 — /trimmy status | trim <world|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload");
             return;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {

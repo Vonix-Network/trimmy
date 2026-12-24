@@ -7,7 +7,7 @@ import shutil
 ROOT = Path(__file__).resolve().parent.parent
 SHARED = ROOT / "shared"
 LANE = ROOT / "trimmy-paper"
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 JUNIT = "junit:junit:4.13.2"
 
 PAPER_GRADLE = '''plugins {
@@ -15,7 +15,7 @@ PAPER_GRADLE = '''plugins {
 }
 
 group = 'network.vonix'
-version = '1.2.0'
+version = '1.3.0'
 
 repositories {
     mavenCentral()
@@ -161,7 +161,7 @@ public final class PaperTrimmy {
 
     public void execute(final CommandSender sender, final String[] args) {
         if (args.length == 0) {
-            send(sender, "Trimmy 1.2.0 — /trimmy status | trim <world|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload");
+            send(sender, "Trimmy 1.3.0 — /trimmy status | trim <world|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload");
             return;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {

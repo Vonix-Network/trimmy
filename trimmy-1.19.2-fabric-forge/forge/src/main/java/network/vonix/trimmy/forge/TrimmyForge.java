@@ -12,7 +12,7 @@ import network.vonix.trimmy.command.TrimmyCommand;
 @Mod(TrimmyCore.MOD_ID)
 public final class TrimmyForge {
     public TrimmyForge() {
-        TrimmyCore.configure(FMLPaths.CONFIGDIR.get(), new ForgeRegionCacheHandler());
+        TrimmyCore.configure(FMLPaths.CONFIGDIR.get(), new ForgeRegionCacheHandler);
         MinecraftForge.EVENT_BUS.register(this);
     }
 

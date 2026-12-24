@@ -66,6 +66,28 @@ public class NbtReaderTest {
     }
 
     @Test
+    public void readsPre118NestedLevelInhabitedTime() throws IOException {
+        final ByteArrayOutputStream raw = new ByteArrayOutputStream();
+        try (final DataOutputStream out = new DataOutputStream(raw)) {
+            out.writeByte(10);
+            writeString(out, "");
+            out.writeByte(10);
+            writeString(out, "Level");
+            out.writeByte(4);
+            writeString(out, "InhabitedTime");
+            out.writeLong(7000L);
+            out.writeByte(8);
+            writeString(out, "Status");
+            writeString(out, "full");
+            out.writeByte(0);
+            out.writeByte(0);
+        }
+        final byte[] bytes = raw.toByteArray();
+        assertEquals(7000L, NbtReader.readChunkInhabitedTimeBytes(bytes, false));
+        assertEquals(6000L, NbtReader.readChunkInhabitedTimeBytes(fixture(), false));
+    }
+
+    @Test
     public void rejectsTruncatedAndInvalidData() {
         try {
             NbtReader.readBytes(new byte[]{0x0A, 0x00, 0x00, 0x0A, 0x00, 0x01, 'a'}, false);

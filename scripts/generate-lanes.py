@@ -21,11 +21,49 @@ TEMPLATES = ROOT / "scripts" / "templates"
 VSU = Path("/home/vibegonex/DEV/vonix-server-utilities")
 CONN = Path("/home/vibegonex/DEV/vonix-connections")
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 GROUP = "network.vonix.trimmy"
 MOD_ID = "trimmy"
 
 VERSIONS = [
+    {
+        "mc": "1.16.5",
+        "dir": "trimmy-1.16.5-fabric-forge",
+        "loaders": ["fabric", "forge"],
+        "java": 11,
+        "loom": "1.7-SNAPSHOT",
+        "gradle": "8.10.2",
+        "fabric_loader": "0.15.11",
+        "fabric_api": "0.42.0+1.16",
+        "forge": "1.16.5-36.2.42",
+        "forge_loader": "36",
+        "mc_range": "[1.16.5,1.17)",
+        "neoforge": None,
+        "neoforge_range": None,
+        "fabric_command_v1": True,
+        "pack_format": 6,
+        "old_cache": True,
+        "comments": "1.16.5 Fabric+Forge",
+    },
+    {
+        "mc": "1.17.1",
+        "dir": "trimmy-1.17.1-fabric-forge",
+        "loaders": ["fabric", "forge"],
+        "java": 17,
+        "loom": "1.7-SNAPSHOT",
+        "gradle": "8.10.2",
+        "fabric_loader": "0.19.2",
+        "fabric_api": "0.46.1+1.17",
+        "forge": "1.17.1-37.1.1",
+        "forge_loader": "37",
+        "mc_range": "[1.17.1,1.18)",
+        "neoforge": None,
+        "neoforge_range": None,
+        "fabric_command_v1": True,
+        "pack_format": 7,
+        "old_cache": True,
+        "comments": "1.17.1 Fabric+Forge",
+    },
     {
         "mc": "1.18.2",
         "dir": "trimmy-1.18.2-fabric-forge",
@@ -126,9 +164,9 @@ def copy_shared_tests(dest_test_root: Path):
 
 def command_source(mc: str) -> str:
     template = (TEMPLATES / "TrimmyCommand.java.tmpl").read_text(encoding="utf-8")
-    if mc == "1.18.2":
+    if mc in ("1.16.5", "1.17.1", "1.18.2"):
         comp_import = "import net.minecraft.network.chat.TextComponent;"
-        send = 'source.sendSuccess(new TextComponent("[Trimmy] " + message), true);'
+        send = 'source.sendSuccess(new TextComponent("[Trimmy] " + message), true);' 
     elif mc == "1.19.2":
         comp_import = "import net.minecraft.network.chat.Component;"
         send = 'source.sendSuccess(Component.literal("[Trimmy] " + message), true);'
@@ -395,13 +433,15 @@ public final class FabricRegionCacheHandler implements RegionCacheHandler {{
 '''
 
 
-def fabric_entry_source(v1: bool) -> str:
+def fabric_entry_source(v1: bool, old_cache: bool = False) -> str:
     if v1:
         cb_import = "import net.fabricmc.fabric.api.command.v1.CommandRegistrationCallback;"
         cb_reg = "        CommandRegistrationCallback.EVENT.register((dispatcher, dedicated) -> TrimmyCommand.register(dispatcher));"
     else:
         cb_import = "import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;"
         cb_reg = "        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> TrimmyCommand.register(dispatcher));"
+    handler = 'NoopRegionCacheHandler' if old_cache else 'FabricRegionCacheHandler'
+    extra_import = 'import network.vonix.trimmy.platform.NoopRegionCacheHandler;\n' if old_cache else ''
     return f'''package network.vonix.trimmy.fabric;
 
 import net.fabricmc.api.ModInitializer;
@@ -410,11 +450,11 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import network.vonix.trimmy.TrimmyCore;
 import network.vonix.trimmy.command.TrimmyCommand;
-
+{extra_import}
 public final class TrimmyFabric implements ModInitializer {{
     @Override
     public void onInitialize() {{
-        TrimmyCore.configure(FabricLoader.getInstance().getConfigDir(), new FabricRegionCacheHandler());
+        TrimmyCore.configure(FabricLoader.getInstance().getConfigDir(), new {handler});
         ServerLifecycleEvents.SERVER_STARTING.register(server -> TrimmyCore.onServerStarting());
 {cb_reg}
     }}
@@ -616,7 +656,10 @@ public final class NeoForgeRegionCacheHandler implements RegionCacheHandler {
 '''
 
 
-FORGE_ENTRY_SOURCE = '''package network.vonix.trimmy.forge;
+def forge_entry_source(old_cache: bool = False) -> str:
+    handler = 'NoopRegionCacheHandler' if old_cache else 'ForgeRegionCacheHandler'
+    extra_import = 'import network.vonix.trimmy.platform.NoopRegionCacheHandler;\n' if old_cache else ''
+    return '''package network.vonix.trimmy.forge;
 
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -626,11 +669,11 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLPaths;
 import network.vonix.trimmy.TrimmyCore;
 import network.vonix.trimmy.command.TrimmyCommand;
-
+{extra_import}
 @Mod(TrimmyCore.MOD_ID)
 public final class TrimmyForge {
     public TrimmyForge() {
-        TrimmyCore.configure(FMLPaths.CONFIGDIR.get(), new ForgeRegionCacheHandler());
+        TrimmyCore.configure(FMLPaths.CONFIGDIR.get(), new {handler});
         MinecraftForge.EVENT_BUS.register(this);
     }
 
@@ -644,7 +687,7 @@ public final class TrimmyForge {
         TrimmyCore.onServerStarting();
     }
 }
-'''
+'''.replace('{extra_import}', extra_import).replace('{handler}', handler)
 
 NEOFORGE_1211_ENTRY_SOURCE = '''package network.vonix.trimmy.neoforge;
 
@@ -679,6 +722,7 @@ public final class TrimmyNeoForge {
 
 def fabric_mod_json(v: dict) -> str:
     java = v["java"]
+    mixins_line = "" if v.get("old_cache") else '  "mixins": ["trimmy.mixins.json"],\n'
     return f'''{{
   "schemaVersion": 1,
   "id": "{MOD_ID}",
@@ -690,15 +734,14 @@ def fabric_mod_json(v: dict) -> str:
   "license": "MIT",
   "environment": "server",
   "entrypoints": {{"main": ["network.vonix.trimmy.fabric.TrimmyFabric"]}},
-  "mixins": ["trimmy.mixins.json"],
-  "depends": {{
+{{MIXINS_LINE}}  "depends": {{
     "fabricloader": ">={v["fabric_loader"]}",
     "minecraft": "~{v["mc"]}",
     "java": ">={java}",
     "fabric-api": "*"
   }}
 }}
-'''
+'''.replace("{MIXINS_LINE}", mixins_line)
 
 
 def forge_mods_toml(v: dict) -> str:
@@ -960,8 +1003,10 @@ def generate_architectury_lane(v: dict):
     (lane / "gradle" / "wrapper").mkdir(parents=True, exist_ok=True)
     # Wrapper jar from vonix-connections platform (generic wrapper jar)
     wrapper_platform = CONN / "platforms" / f"mc-{v['mc']}"
-    shutil.copy2(wrapper_platform / "gradle" / "wrapper" / "gradle-wrapper.jar",
-                 lane / "gradle" / "wrapper" / "gradle-wrapper.jar")
+    wrapper_jar = wrapper_platform / "gradle" / "wrapper" / "gradle-wrapper.jar"
+    if not wrapper_jar.exists():
+        wrapper_jar = ROOT / "trimmy-1.18.2-fabric-forge" / "gradle" / "wrapper" / "gradle-wrapper.jar"
+    shutil.copy2(wrapper_jar, lane / "gradle" / "wrapper" / "gradle-wrapper.jar")
     write(lane / "gradle" / "wrapper" / "gradle-wrapper.properties",
           f"distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\n"
           f"distributionUrl=https\\://services.gradle.org/distributions/gradle-{v['gradle']}-bin.zip\n"
@@ -986,24 +1031,26 @@ def generate_architectury_lane(v: dict):
         fabric = lane / "fabric"
         write(fabric / "build.gradle", platform_build("fabric", v["mc"]))
         write(fabric / "src/main/resources/fabric.mod.json", fabric_mod_json(v))
-        write(fabric / "src/main/resources/trimmy.mixins.json", fabric_mixin_json(v["mc"]))
         write(fabric / "src/main/java/network/vonix/trimmy/fabric/TrimmyFabric.java",
-              fabric_entry_source(v["fabric_command_v1"]))
-        write(fabric / "src/main/java/network/vonix/trimmy/fabric/FabricRegionCacheHandler.java",
-              fabric_handler_source(v["mc"]))
-        for name, content in fabric_mixin_sources(v["mc"]).items():
-            write(fabric / "src/main/java/network/vonix/trimmy/fabric/mixin" / name, content)
+              fabric_entry_source(v["fabric_command_v1"], bool(v.get("old_cache"))))
+        if not v.get("old_cache"):
+            write(fabric / "src/main/resources/trimmy.mixins.json", fabric_mixin_json(v["mc"]))
+            write(fabric / "src/main/java/network/vonix/trimmy/fabric/FabricRegionCacheHandler.java",
+                  fabric_handler_source(v["mc"]))
+            for name, content in fabric_mixin_sources(v["mc"]).items():
+                write(fabric / "src/main/java/network/vonix/trimmy/fabric/mixin" / name, content)
 
     if "forge" in v["loaders"]:
         forge = lane / "forge"
         write(forge / "gradle.properties", "loom.platform = forge\n")
         write(forge / "build.gradle", platform_build("forge", v["mc"]))
         write(forge / "src/main/resources/META-INF/mods.toml", forge_mods_toml(v))
-        write(forge / "src/main/resources/META-INF/accesstransformer.cfg", FORGE_AT_SRG)
         write(forge / "src/main/resources/pack.mcmeta",
               '{\n  "pack": {\n    "description": "Trimmy resources",\n    "pack_format": %d\n  }\n}\n' % v["pack_format"])
-        write(forge / "src/main/java/network/vonix/trimmy/forge/TrimmyForge.java", FORGE_ENTRY_SOURCE)
-        write(forge / "src/main/java/network/vonix/trimmy/forge/ForgeRegionCacheHandler.java", FORGE_HANDLER_SOURCE)
+        write(forge / "src/main/java/network/vonix/trimmy/forge/TrimmyForge.java", forge_entry_source(bool(v.get("old_cache"))))
+        if not v.get("old_cache"):
+            write(forge / "src/main/resources/META-INF/accesstransformer.cfg", FORGE_AT_SRG)
+            write(forge / "src/main/java/network/vonix/trimmy/forge/ForgeRegionCacheHandler.java", FORGE_HANDLER_SOURCE)
 
     if "neoforge" in v["loaders"]:
         neo = lane / "neoforge"

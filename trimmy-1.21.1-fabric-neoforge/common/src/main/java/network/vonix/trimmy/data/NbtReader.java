@@ -81,6 +81,59 @@ public final class NbtReader {
         }
     }
 
+    /**
+     * Returns the chunk's InhabitedTime, supporting both the modern top-level
+     * {@code InhabitedTime} long (1.18+) and the pre-1.18 layout where it lives inside
+     * the root {@code Level} compound. Returns 0 when absent, so old chunks without the
+     * field are treated as uninhabited (matching vanilla behavior).
+     */
+    public static long readChunkInhabitedTimeBytes(final byte[] bytes, final boolean gzip) throws IOException {
+        try (final InputStream input = new BufferedInputStream(new ByteArrayInputStream(bytes))) {
+            return readChunkInhabitedTime(input, gzip);
+        }
+    }
+
+    public static long readChunkInhabitedTime(final InputStream raw, final boolean gzip) throws IOException {
+        final InputStream input = gzip ? new GZIPInputStream(raw) : raw;
+        try (final DataInputStream in = new DataInputStream(input)) {
+            final int rootType = in.readUnsignedByte();
+            if (rootType != NbtValue.COMPOUND) {
+                throw new IOException("NBT root is not a compound (type " + rootType + ")");
+            }
+            readString(in);
+            while (true) {
+                final int type = in.readUnsignedByte();
+                if (type == NbtValue.END) {
+                    return 0L;
+                }
+                final String tagName = readString(in);
+                if (type == NbtValue.LONG && "InhabitedTime".equals(tagName)) {
+                    return in.readLong();
+                }
+                if (type == NbtValue.COMPOUND && "Level".equals(tagName)) {
+                    return readLevelInhabitedTime(in);
+                }
+                skipPayload(in, type, 1);
+            }
+        } catch (final EOFException e) {
+            throw new IOException("truncated NBT data", e);
+        }
+    }
+
+    private static long readLevelInhabitedTime(final DataInputStream in) throws IOException {
+        while (true) {
+            final int type = in.readUnsignedByte();
+            if (type == NbtValue.END) {
+                return 0L;
+            }
+            final String tagName = readString(in);
+            if (type == NbtValue.LONG && "InhabitedTime".equals(tagName)) {
+                return in.readLong();
+            }
+            skipPayload(in, type, 1);
+        }
+    }
+
     public static long readRootLongBytes(final byte[] bytes, final boolean gzip, final String name) throws IOException {
         try (final InputStream input = new BufferedInputStream(new ByteArrayInputStream(bytes))) {
             return readRootLong(input, gzip, name);

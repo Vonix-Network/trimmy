@@ -131,7 +131,7 @@ public final class RegionFileReader implements Closeable {
             raf.readFully(compressed);
         }
         final byte[] nbt = decompress(compressed, compression);
-        return NbtReader.readRootLongBytes(nbt, false, "InhabitedTime");
+        return NbtReader.readChunkInhabitedTimeBytes(nbt, false);
     }
 
     private static byte[] decompress(final byte[] data, final int compression) throws IOException {
