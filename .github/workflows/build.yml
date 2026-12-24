@@ -1,0 +1,40 @@
+name: Build and Test Trimmy
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Build and test
+        run: ./gradlew --no-daemon build test
+      - name: Show built jars
+        if: always()
+        run: find build/libs -maxdepth 1 -type f -name '*.jar' -printf '%p %s bytes\n' || true
+      - name: Upload Forge jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: trimmy-forge-1.18.2
+          path: build/libs/Trimmy-1.18.2-*.jar
+          if-no-files-found: error
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: |
+            build/reports/tests/test/
+            build/test-results/test/
+          if-no-files-found: ignore
