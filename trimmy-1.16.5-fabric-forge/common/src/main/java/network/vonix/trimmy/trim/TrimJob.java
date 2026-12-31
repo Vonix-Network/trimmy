@@ -75,11 +75,6 @@ public final class TrimJob {
         this.dryRun = dryRun;
     }
 
-    /** Stable mode label for the report lines: {@code unclaimed} or {@code inhabited}. */
-    public static String modeName(final boolean unclaimedOnly) {
-        return unclaimedOnly ? "unclaimed" : "inhabited";
-    }
-
     public TrimResult run(final ProgressListener listener) {
         final TrimResult result = new TrimResult();
         result.dryRun = dryRun;

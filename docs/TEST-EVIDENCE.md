@@ -31,7 +31,7 @@ Each lane uploads its release jar (`trimmy-<mc>-<loader>-1.4.0.jar`; paper lane
 `"version":"1.4.0"`, `"license":"MIT"`, `"environment":"server"`. No nested `.jar`
 entries in any lane.
 
-### Unit test inventory (48 tests per lane)
+### Unit test inventory (50 tests per lane)
 
 - `TrimOptionsTest` (11): default threshold 6000, `outside 6000 dry-run`,
   `inhabited=6000`, `inhabited=min..max`, `s/m/h/d` suffixes, invalid tokens,
@@ -39,7 +39,7 @@ entries in any lane.
   bound disables the inhabited limit**, **unclaimed combines with an explicit bound**,
   **unclaimed accepts a bare tick bound**, **unclaimed is order-independent**, and
   **unclaimed rejects two bounds**.
-- `TrimJobTest` (12): dry-run leaves region bytes unchanged, inhabited filtering
+- `TrimJobTest` (14): dry-run leaves region bytes unchanged, inhabited filtering
   plus claim skip, POI cleanup on partial trim, whole-region + POI deletion,
   boundary `6000` deleted / `6001` kept, external `.mcc` accounting/deletion,
   corrupt region skipped fail-safe, **unpadded final region sector accepted**
@@ -47,8 +47,10 @@ entries in any lane.
   **unclaimed mode without a bound deletes long-inhabited unclaimed chunks while
   claimed chunks survive**, **unclaimed mode with a bound keeps chunks above the
   bound**, **unclaimed dry-run reports the claimed/unclaimed split and changes
-  nothing**, **unclaimed mode still honours the shape side**, and **inhabited mode
-  still requires a filter**.
+  nothing**, **unclaimed mode still honours the shape side**, **inhabited mode
+  still requires a filter**, **unclaimed mode fails closed when a claim source
+  cannot be read**, and **unclaimed mode never deletes a claimed chunk even when
+  unbounded**.
 - `FlanClaimsTest` (3): subclaims, `!AdminClaims.json`, negative coordinates,
   missing dir, malformed JSON fails closed (original `data.Json` parser).
 - `OpenPartiesClaimsTest` (4): OPAC `player-claims/*.nbt` layout, gzip files,

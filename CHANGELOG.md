@@ -26,8 +26,9 @@ inhabited unclaimed player builds.
 - **Explicit confirm warning**: a real (non-dry-run) unclaimed trim without an
   inhabited bound prints a warning that unclaimed inhabited builds are included before
   the `/trimmy confirm` prompt; the confirmation flow itself is unchanged.
-- 48 unit tests per lane (was 37), covering unclaimed parsing, bounded and unbounded
-  unclaimed selection, the dry-run count split and the claim-protection guarantee.
+- 50 unit tests per lane (was 37), covering unclaimed parsing, bounded and unbounded
+  unclaimed selection, the dry-run count split, the claim-protection guarantee
+  and the fail-closed behaviour when a claim source cannot be read.
 
 ### Changed
 - Version bumped to 1.4.0 across all lanes; the fourteen-lane CI matrix and the

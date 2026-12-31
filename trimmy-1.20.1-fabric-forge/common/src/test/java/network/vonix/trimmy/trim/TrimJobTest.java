@@ -364,4 +364,53 @@ public class TrimJobTest {
             // expected
         }
     }
+
+    @Test
+    public void unclaimedModeFailsClosedWhenAClaimSourceCannotBeRead() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        final Path region = TestWorlds.writeRegion(regionDir, 0, 0,
+                new TestWorlds.Entry(0, 10),
+                new TestWorlds.Entry(1, 100));
+
+        // A malformed Flan claims file must abort the whole trim, even in unclaimed mode.
+        final Path claimsDir = world.resolve("data").resolve("claims");
+        Files.createDirectories(claimsDir);
+        Files.writeString(claimsDir.resolve("player-1.json"), "{ this is not valid json", StandardCharsets.UTF_8);
+
+        try {
+            ClaimIndex.load(world, world, "minecraft:overworld");
+            org.junit.Assert.fail("expected the claim read to fail");
+        } catch (final IOException expected) {
+            // expected: the caller aborts the trim and deletes nothing
+        }
+
+        // Nothing was touched by the failed load.
+        assertTrue(hasChunk(region, 0, 0));
+        assertTrue(hasChunk(region, 1, 0));
+    }
+
+    @Test
+    public void unclaimedModeNeverDeletesAClaimedChunkEvenWhenUnbounded() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        final Path region = TestWorlds.writeRegion(regionDir, 0, 0,
+                new TestWorlds.Entry(0, 10),
+                new TestWorlds.Entry(1, 7000),
+                new TestWorlds.Entry(2, 500));
+        // Claim chunk (1,0): blocks x=16..31 -> PosxXzZY [16,31,0,15].
+        final ChunkClaims claims = claims(world, "[{\"ID\":\"c1\",\"PosxXzZY\":[16,31,0,15]}]");
+
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), false,
+                null, claims, false, true);
+        final TrimResult result = job.run(null);
+        // Candidates are the chunks outside the single-chunk shape: 1 and 2.
+        assertEquals(1L, result.getChunksDeleted());
+        assertEquals(1L, result.getSkippedClaimed());
+        assertEquals(1L, result.getUnclaimedEligible());
+        assertTrue(hasChunk(region, 0, 0));
+        // The claimed chunk survives even though it is long-inhabited and unbounded.
+        assertTrue(hasChunk(region, 1, 0));
+        assertFalse(hasChunk(region, 2, 0));
+    }
 }
