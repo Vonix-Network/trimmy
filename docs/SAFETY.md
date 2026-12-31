@@ -92,7 +92,8 @@ trimmy confirm
 | Claimed chunks | Skipped before inhabited check across Flan, OPAC, FTB Chunks, ClaimChunk; claimed positions block whole-region deletion |
 | Malformed claims | Fail-closed: trim/dry-run aborts before deleting anything |
 | Unreadable region | Skipped fail-safe (`skipped_regions`), file untouched; scanning of a region aborts before any write to that region |
-| Qualifying check | Only chunks matching shape/side, unclaimed, and matching `InhabitedTime` filter are deleted |
+| Qualifying check | Only chunks matching shape/side, unclaimed, and matching `InhabitedTime` filter are deleted. In unclaimed mode without an explicit bound there is no `InhabitedTime` filter at all, so every unclaimed chunk in the selection qualifies |
+| Unclaimed mode | Opt-in `unclaimed` token. A real unclaimed trim without an inhabited bound prints a warning that long-inhabited unclaimed builds are included, before the confirm prompt |
 | Confirmation | Real trim requires a second explicit command within timeout |
 | Single job | Only one trim/status at a time; concurrent commands rejected |
 | Stale region headers | Cached region-file handles evicted on server thread after real trim |

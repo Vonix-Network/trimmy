@@ -13,6 +13,14 @@ Paper/Spigot plugin lane sharing the same pure core.
 | Paper / Spigot plugin | 1.18.2–1.21.x (Bukkit API 1.18.2) | **Shipped 1.3.0**; CI + unit tests, dry-run verify before real trim |
 | Quilt | Same as Fabric lanes | **Supported** via Fabric jar + Quilted Fabric API |
 
+## Completed in 1.4.0
+
+- Explicit `unclaimed` trim mode: opt-in token that deletes every chunk no claim
+  provider protects, optionally still bounded by `inhabited=N`. Unbounded unclaimed
+  trims warn before the confirm prompt; dry-run reports the claimed vs
+  unclaimed-eligible split per dimension.
+- 50 unit tests per lane; claim protection stays fail-closed in every mode.
+
 ## Completed in 1.3.0
 
 - 1.16.5/1.17.1 Fabric + Forge lanes with pre-1.18 `Level.InhabitedTime` NBT

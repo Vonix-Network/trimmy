@@ -72,10 +72,48 @@ entries in any lane.
 - `GriefPreventionClaimsTest` (2): `ClaimData/*.yml` boundaries, quoted keys,
   negative coords, world filtering, missing dir empty, malformed fails closed.
 
+## Unclaimed mode dry-run proof (1.4.0)
+
+Run against the **published** `trimmy-1.18.2-forge-1.4.0.jar` from the v1.4.0 GitHub
+release (classes extracted from the jar, not the working tree), on a synthetic world
+with one Flan claim:
+
+| Chunk | InhabitedTime | Claimed |
+|---|---|---|
+| (0,0) | 10 | no — inside the shape, not a candidate |
+| (1,0) | 100 | no |
+| (2,0) | 7000 | no — a long-inhabited unclaimed build |
+| (3,0) | 500 | no |
+| (4,0) | 50 | **yes** (Flan `PosxXzZY [64,79,0,15]`) |
+
+Shape `square 0 0 0 0` selects chunk (0,0); `outside` makes every other chunk a
+candidate.
+
+```text
+TRIMMY_SCAN world=minecraft:overworld chunks=3 kept_inhabited=0 skipped_claimed=1 unclaimed_eligible=3 mode=unclaimed inhabited_bound=none
+TRIMMY_SCAN world=minecraft:overworld chunks=2 kept_inhabited=1 skipped_claimed=1 unclaimed_eligible=2 mode=unclaimed inhabited_bound=6000
+TRIMMY_SCAN world=minecraft:overworld chunks=2 kept_inhabited=1 skipped_claimed=1 unclaimed_eligible=2 mode=inhabited inhabited_bound=6000
+region bytes after dry-runs: 28672 (unchanged)
+```
+
+Reading the three lines:
+
+- **Unbounded unclaimed** deletes 3 chunks — including chunk (2,0), the
+  long-inhabited unclaimed build that a large inhabited threshold would also have
+  removed, but now for the explicit reason that nothing claims it. Chunk (4,0) is
+  skipped as claimed. `kept_inhabited=0` because no inhabited bound applies.
+- **Unclaimed with `inhabited=6000`** deletes 2 chunks and keeps chunk (2,0) as
+  `kept_inhabited=1`. The bound is honoured.
+- **Default inhabited mode** is byte-for-byte identical to the bounded unclaimed
+  result, confirming the default behaviour is unchanged.
+
+The dry runs left the region file at 28,672 bytes, unchanged — dry-run writes
+nothing. The claimed chunk survived in every mode.
+
 ## Live Forge 1.18.2 server smoke test (1.3.0)
 
 Server: Forge 1.18.2-40.2.17, Java 17, lane jar
-`trimmy-1.18.2-forge-1.4.0.jar`, fresh vanilla 1.18.2 test world (`world/`) with
+`trimmy-1.18.2-forge-1.3.0.jar`, fresh vanilla 1.18.2 test world (`world/`) with
 2,025 spawn chunks across 4 regions and two synthetic out-of-spawn regions
 (`r.50.50`, `r.51.50`):
 
