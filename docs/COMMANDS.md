@@ -14,7 +14,7 @@ On the Paper/Spigot plugin, `<dimension>` is a Bukkit world name (`world`,
 ```text
 /trimmy
 /trimmy status
-/trimmy trim <dimension|all> <shape> <centerX> <centerZ> <radiusX> <radiusZ> [outside|inside] [ticks|inhabited=N] [dry-run]
+/trimmy trim <dimension|all> <shape> <centerX> <centerZ> <radiusX> <radiusZ> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run]
 /trimmy confirm
 /trimmy cancel
 /trimmy reload
@@ -31,7 +31,7 @@ On the Paper/Spigot plugin, `<dimension>` is a Bukkit world name (`world`,
 Prints a one-line usage summary with the running version:
 
 ```text
-[Trimmy] Trimmy 1.0.0 — /trimmy status | trim <dimension|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload
+[Trimmy] Trimmy 1.0.0 — /trimmy status | trim <dimension|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload
 ```
 
 ---
@@ -71,6 +71,7 @@ World minecraft:overworld: threshold=6000 ticks, claims flan=2 opac=2 ftbchunks=
 ```text
 trimmy trim <dimension|all> <shape> <centerX> <centerZ> <radiusX> <radiusZ>
             [outside|inside]
+            [unclaimed]
             [<maxTicks>|inhabited=<max>|inhabited=<min>..<max>]
             [dry-run]
 ```
@@ -116,6 +117,7 @@ expected.
 | --- | --- |
 | `outside` | Delete candidate chunks **outside** the shape (default if neither side token is given). |
 | `inside` | Delete candidate chunks **inside** the shape. |
+| `unclaimed` | Unclaimed-only mode: delete every candidate chunk that no claim provider protects, regardless of inhabited time (unless an explicit bound is also given). |
 | `dry-run` / `dryrun` / `dry_run` | Scan only; write nothing; no confirmation required. |
 | `<ticks>` | Bare number = maximum inhabited time in ticks (inclusive). Supports `s`, `m`, `h`, `d` suffixes (`20` ticks per second, `1200` per minute, `72000` per hour, `1,728,000` per day). Examples: `6000`, `5m`, `2h`, `30d`. |
 | `inhabited=<max>` | Same as a bare max value, e.g. `inhabited=6000`. |
@@ -134,6 +136,33 @@ Rules:
   inhabited time.
 - `all` without `dry-run` is rejected: `'all' is only allowed with dry-run. Run real
   trims one dimension at a time.`
+
+### Unclaimed mode
+
+`unclaimed` selects the chunks by claim status instead of by inhabited time:
+
+| Command | Deletes |
+| --- | --- |
+| `... outside 6000` | Unclaimed chunks with `InhabitedTime <= 6000` (unchanged default). |
+| `... outside unclaimed inhabited=6000` | Unclaimed chunks with `InhabitedTime <= 6000` — same as above, spelled explicitly. |
+| `... outside unclaimed` | **Every** unclaimed chunk in the selection, including long-inhabited unclaimed player builds. |
+
+Without the `unclaimed` token nothing changes: the inhabited-time filter decides what
+is deleted and claimed chunks are still skipped. With `unclaimed` and no explicit
+bound, the configured default `inhabitedTimeTicks` is **not** applied — there is no
+inhabited limit at all.
+
+Because the unbounded form deletes inhabited builds that were never claimed, a real
+trim in that mode prints an explicit warning before the `/trimmy confirm` prompt:
+
+```text
+WARNING: unclaimed mode without an inhabited bound deletes EVERY unclaimed chunk in
+the selection, including long-inhabited player builds that were never claimed. Add
+'inhabited=<ticks>' to bound the trim by inhabited time.
+```
+
+Claim protection is unchanged in every mode: claimed chunks are never deleted, and if
+any claim source cannot be read the trim aborts without deleting anything.
 
 ### Dry-run behavior
 
@@ -246,7 +275,7 @@ has no data for the dimension reports `0`.
 ### `TRIMMY_SCAN` (dry-run, per dimension)
 
 ```text
-TRIMMY_SCAN world=<dimension> chunks=<n> estimated_bytes=<n> reclaimable_bytes=<n> regions_scanned=<n> whole_regions=<n> kept_inhabited=<n> skipped_claimed=<n> skipped_regions=<n> threshold_ticks=<ticks> elapsed_s=<seconds>
+TRIMMY_SCAN world=<dimension> chunks=<n> estimated_bytes=<n> reclaimable_bytes=<n> regions_scanned=<n> whole_regions=<n> kept_inhabited=<n> skipped_claimed=<n> unclaimed_eligible=<n> skipped_regions=<n> threshold_ticks=<ticks> mode=<inhabited|unclaimed> inhabited_bound=<ticks|none> elapsed_s=<seconds>
 ```
 
 | Field | Meaning |
@@ -257,18 +286,25 @@ TRIMMY_SCAN world=<dimension> chunks=<n> estimated_bytes=<n> reclaimable_bytes=<
 | `reclaimable_bytes` | Bytes immediately freed on the filesystem: whole-region files + external `.mcc` files. Partial region deletions zero header entries but do not compact/truncate the `.mca` file. |
 | `regions_scanned` | Region files successfully opened and examined. |
 | `whole_regions` | Regions where all 1,024 positions qualified and the whole region (+POI/entities) would be removed. |
-| `kept_inhabited` | Existing unclaimed candidate chunks kept because `InhabitedTime` did not match the filter. |
+| `kept_inhabited` | Existing unclaimed candidate chunks kept because `InhabitedTime` did not match the filter. Always `0` for an unbounded unclaimed scan. |
 | `skipped_claimed` | Existing candidate chunks skipped because a claim provider says the position is claimed. |
+| `unclaimed_eligible` | Existing candidate chunks that no claim provider protects and that pass the inhabited bound — the chunks that are actually eligible for deletion. Equal to `chunks`; reported separately so the claimed-versus-unclaimed split is explicit. |
 | `skipped_regions` | Regions skipped fail-safe because their header, chunk data or compression was invalid/unsupported. A mid-scan failure increments `skipped_regions`; no writes are made for that region. |
-| `threshold_ticks` | Effective max inhabited ticks of the filter (`Long.MAX_VALUE` printed for open-ended ranges). |
+| `threshold_ticks` | Effective max inhabited ticks of the filter (`-1` for an unbounded unclaimed scan). |
+| `mode` | `inhabited` for the default mode, `unclaimed` for unclaimed-only mode. |
+| `inhabited_bound` | The inhabited bound actually applied: a tick count, or `none` when unclaimed mode runs without one. |
 | `elapsed_s` | Scan duration in seconds. |
+
+The three counts split the scanned candidate chunks into mutually exclusive buckets:
+`skipped_claimed` (protected by a claim), `kept_inhabited` (unclaimed but above the
+bound) and `unclaimed_eligible` (unclaimed and within the bound).
 
 ### `TRIMMY_SCAN_TOTAL`
 
 Printed at the end of a dry-run that targets more than one dimension (e.g. `all`):
 
 ```text
-TRIMMY_SCAN_TOTAL dimensions=<n> chunks=<n> estimated_bytes=<n> reclaimable_bytes=<n> kept_inhabited=<n> skipped_claimed=<n> skipped_regions=<n> threshold_ticks=<ticks> elapsed_s=<seconds>
+TRIMMY_SCAN_TOTAL dimensions=<n> chunks=<n> estimated_bytes=<n> reclaimable_bytes=<n> kept_inhabited=<n> skipped_claimed=<n> unclaimed_eligible=<n> skipped_regions=<n> threshold_ticks=<ticks> mode=<inhabited|unclaimed> inhabited_bound=<ticks|none> elapsed_s=<seconds>
 ```
 
 Totals sum each dimension's scan; `dimensions` is the number of dimensions
@@ -277,7 +313,7 @@ processed.
 ### `TRIMMY_RESULT` (real trim, per dimension)
 
 ```text
-TRIMMY_RESULT world=<dimension> deleted_chunks=<n> estimated_bytes=<n> reclaimable_bytes=<n> regions_scanned=<n> whole_regions=<n> kept_inhabited=<n> skipped_claimed=<n> skipped_regions=<n> threshold_ticks=<ticks> elapsed_s=<seconds>
+TRIMMY_RESULT world=<dimension> deleted_chunks=<n> estimated_bytes=<n> reclaimable_bytes=<n> regions_scanned=<n> whole_regions=<n> kept_inhabited=<n> skipped_claimed=<n> unclaimed_eligible=<n> skipped_regions=<n> threshold_ticks=<ticks> mode=<inhabited|unclaimed> inhabited_bound=<ticks|none> elapsed_s=<seconds>
 ```
 
 Same field meanings as `TRIMMY_SCAN` with `deleted_chunks` being what was actually

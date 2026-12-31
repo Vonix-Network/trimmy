@@ -125,7 +125,7 @@ To confirm there is no copied third-party code:
 - Check each built jar for nested jars and unexpected package prefixes:
 
 ```bash
-JAR=trimmy-1.18.2-forge-1.3.0.jar
+JAR=trimmy-1.18.2-forge-1.4.0.jar
 unzip -Z1 "$JAR" | grep -cE '\.jar$'                                   # expect 0
 unzip -Z1 "$JAR" | grep -E '^(org/popcraft|com/google|org/apache|org/slf4j)' # expect no matches
 ```
@@ -145,10 +145,10 @@ For each release:
 3. Inspect metadata inside each release jar:
 
 ```bash
-unzip -p trimmy-1.18.2-forge-1.3.0.jar META-INF/mods.toml | grep -E 'version|license|displayTest'
-unzip -p trimmy-1.21.1-neoforge-1.3.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
-unzip -p trimmy-26.1.2-neoforge-1.3.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
-unzip -p trimmy-1.18.2-fabric-1.3.0.jar fabric.mod.json | grep -E '"id"|"version"|"license"|"environment"'
+unzip -p trimmy-1.18.2-forge-1.4.0.jar META-INF/mods.toml | grep -E 'version|license|displayTest'
+unzip -p trimmy-1.21.1-neoforge-1.4.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
+unzip -p trimmy-26.1.2-neoforge-1.4.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
+unzip -p trimmy-1.18.2-fabric-1.4.0.jar fabric.mod.json | grep -E '"id"|"version"|"license"|"environment"'
 ```
 
 4. Confirm the tag commit equals the CI run head SHA.

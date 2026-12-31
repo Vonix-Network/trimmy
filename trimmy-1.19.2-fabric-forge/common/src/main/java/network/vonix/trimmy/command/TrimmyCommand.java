@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <pre>
  * /trimmy status
  * /trimmy trim &lt;dimension|all&gt; &lt;shape&gt; &lt;centerX&gt; &lt;centerZ&gt; &lt;radiusX&gt; &lt;radiusZ&gt; [outside|inside]
- *          [&lt;maxTicks&gt;|inhabited=&lt;max&gt;|inhabited=&lt;min&gt;..&lt;max&gt;] [dry-run]
+ *          [unclaimed] [&lt;maxTicks&gt;|inhabited=&lt;max&gt;|inhabited=&lt;min&gt;..&lt;max&gt;] [dry-run]
  * /trimmy confirm
  * /trimmy cancel
  * /trimmy reload
@@ -57,7 +57,7 @@ public final class TrimmyCommand {
         dispatcher.register(Commands.literal("trimmy")
                 .requires(source -> source.hasPermission(4))
                 .executes(context -> {
-                    send(context.getSource(), "Trimmy " + TrimmyCore.VERSION + " — /trimmy status | trim <dimension|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload");
+                    send(context.getSource(), "Trimmy " + TrimmyCore.VERSION + " — /trimmy status | trim <dimension|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload");
                     return 1;
                 })
                 .then(Commands.literal("status").executes(TrimmyCommand::status))
@@ -123,7 +123,7 @@ public final class TrimmyCommand {
         final String raw = StringArgumentType.getString(context, "args").trim();
         final String[] parts = raw.isEmpty() ? new String[0] : raw.split("\\s+");
         if (parts.length < 6) {
-            send(source, "Usage: /trimmy trim <dimension|all> <shape> <centerX> <centerZ> <radiusX> <radiusZ> [outside|inside] [ticks|inhabited=N] [dry-run]");
+            send(source, "Usage: /trimmy trim <dimension|all> <shape> <centerX> <centerZ> <radiusX> <radiusZ> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run]");
             return 0;
         }
         final MinecraftServer server = source.getServer();
@@ -174,7 +174,7 @@ public final class TrimmyCommand {
         try {
             options = TrimOptions.parse(parts, 6, TrimmyCore.getConfig().getInhabitedTimeTicks());
         } catch (final IllegalArgumentException e) {
-            send(source, "Invalid trim options near '" + e.getMessage() + "'. Use outside|inside, ticks, inhabited=N, inhabited=min..max, dry-run.");
+            send(source, "Invalid trim options near '" + e.getMessage() + "'. Use outside|inside, unclaimed, ticks, inhabited=N, inhabited=min..max, dry-run.");
             return 0;
         }
         if (allWorlds && !options.isDryRun()) {
@@ -203,6 +203,14 @@ public final class TrimmyCommand {
                 + " will be permanently deleted if they match the filter. Type '/trimmy confirm' within "
                 + timeout + " seconds.");
         send(source, filterDescription(options.inhabitedFilter()));
+        if (options.isUnboundedUnclaimed()) {
+            send(source, "WARNING: unclaimed mode without an inhabited bound deletes EVERY unclaimed chunk in "
+                    + "the selection, including long-inhabited player builds that were never claimed. "
+                    + "Add 'inhabited=<ticks>' to bound the trim by inhabited time.");
+        } else if (options.isUnclaimed()) {
+            send(source, "Unclaimed mode: only chunks that no claim provider protects are eligible, "
+                    + "bounded by a maximum inhabited time of " + options.inhabitedFilter().maxTicks() + " ticks.");
+        }
         send(source, "Claim protection is active: Flan, Open Parties and Claims, FTB Chunks, ClaimChunk — claimed chunks are never deleted.");
         return 1;
     }
@@ -248,6 +256,7 @@ public final class TrimmyCommand {
         long totalKept = 0L;
         long totalSkipped = 0L;
         long totalSkippedRegions = 0L;
+        long totalUnclaimedEligible = 0L;
         int scannedWorlds = 0;
         try {
             final TrimShape shape = TrimShapes.of(shapeName, centerX, centerZ, radiusX, radiusZ);
@@ -271,9 +280,10 @@ public final class TrimmyCommand {
                         target.getEntitiesDirectory(),
                         shape,
                         options.isInside(),
-                        options.inhabitedFilter(),
+                        options.isInhabitedBounded() ? options.inhabitedFilter() : null,
                         claims,
-                        dryRun);
+                        dryRun,
+                        options.isUnclaimed());
                 final long[] lastUpdate = {System.currentTimeMillis()};
                 final TrimResult result = job.run((done, total) -> {
                     final long now = System.currentTimeMillis();
@@ -287,15 +297,17 @@ public final class TrimmyCommand {
                 if (!dryRun) {
                     target.reloadChunkStorage();
                 }
-                final long maxTicks = options.inhabitedFilter().maxTicks();
+                final long maxTicks = options.effectiveMaxTicks();
+                final String bound = options.isInhabitedBounded() ? String.valueOf(maxTicks) : "none";
                 if (dryRun) {
                     sendAsync(server, source, String.format(Locale.ROOT,
                             "Dry run for %s: would delete %d chunks (%d bytes estimated, %d bytes immediately reclaimable) "
-                                    + "from %d regions; kept_inhabited=%d skipped_claimed=%d skipped_regions=%d whole_regions=%d "
-                                    + "threshold_ticks=%d elapsed_s=%.3f",
+                                    + "from %d regions; kept_inhabited=%d skipped_claimed=%d unclaimed_eligible=%d "
+                                    + "skipped_regions=%d whole_regions=%d threshold_ticks=%d elapsed_s=%.3f",
                             target.getId(), result.getChunksDeleted(), result.getEstimatedBytes(),
                             result.getReclaimableBytes(), result.getRegionsScanned(), result.getKeptInhabited(),
-                            result.getSkippedClaimed(), result.getSkippedRegions(), result.getWholeRegions(),
+                            result.getSkippedClaimed(), result.getUnclaimedEligible(),
+                            result.getSkippedRegions(), result.getWholeRegions(),
                             maxTicks, result.getElapsedMillis() / 1000.0));
                     sendAsync(server, source, "TRIMMY_SCAN world=" + target.getId()
                             + " chunks=" + result.getChunksDeleted()
@@ -305,8 +317,11 @@ public final class TrimmyCommand {
                             + " whole_regions=" + result.getWholeRegions()
                             + " kept_inhabited=" + result.getKeptInhabited()
                             + " skipped_claimed=" + result.getSkippedClaimed()
+                            + " unclaimed_eligible=" + result.getUnclaimedEligible()
                             + " skipped_regions=" + result.getSkippedRegions()
                             + " threshold_ticks=" + maxTicks
+                            + " mode=" + options.modeName()
+                            + " inhabited_bound=" + bound
                             + " elapsed_s=" + String.format(Locale.ROOT, "%.3f", result.getElapsedMillis() / 1000.0));
                 } else {
                     sendAsync(server, source, String.format(Locale.ROOT, "Deleted %d chunks from %s in %.3f seconds.",
@@ -319,8 +334,11 @@ public final class TrimmyCommand {
                             + " whole_regions=" + result.getWholeRegions()
                             + " kept_inhabited=" + result.getKeptInhabited()
                             + " skipped_claimed=" + result.getSkippedClaimed()
+                            + " unclaimed_eligible=" + result.getUnclaimedEligible()
                             + " skipped_regions=" + result.getSkippedRegions()
                             + " threshold_ticks=" + maxTicks
+                            + " mode=" + options.modeName()
+                            + " inhabited_bound=" + bound
                             + " elapsed_s=" + String.format(Locale.ROOT, "%.3f", result.getElapsedMillis() / 1000.0));
                 }
                 totalChunks += result.getChunksDeleted();
@@ -329,6 +347,7 @@ public final class TrimmyCommand {
                 totalKept += result.getKeptInhabited();
                 totalSkipped += result.getSkippedClaimed();
                 totalSkippedRegions += result.getSkippedRegions();
+                totalUnclaimedEligible += result.getUnclaimedEligible();
                 scannedWorlds++;
             }
             if (dryRun && targets.size() > 1) {
@@ -338,8 +357,12 @@ public final class TrimmyCommand {
                         + " reclaimable_bytes=" + totalReclaimable
                         + " kept_inhabited=" + totalKept
                         + " skipped_claimed=" + totalSkipped
+                        + " unclaimed_eligible=" + totalUnclaimedEligible
                         + " skipped_regions=" + totalSkippedRegions
-                        + " threshold_ticks=" + options.inhabitedFilter().maxTicks()
+                        + " threshold_ticks=" + options.effectiveMaxTicks()
+                        + " mode=" + options.modeName()
+                        + " inhabited_bound=" + (options.isInhabitedBounded()
+                                ? String.valueOf(options.effectiveMaxTicks()) : "none")
                         + " elapsed_s=" + String.format(Locale.ROOT, "%.3f", (System.currentTimeMillis() - startAll) / 1000.0));
             }
             if (!dryRun) {

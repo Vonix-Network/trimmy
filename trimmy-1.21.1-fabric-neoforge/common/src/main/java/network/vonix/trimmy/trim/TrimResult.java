@@ -9,6 +9,7 @@ public final class TrimResult {
     int skippedRegions;
     long keptInhabited;
     long skippedClaimed;
+    long unclaimedEligible;
     long elapsedMillis;
     boolean dryRun;
 
@@ -48,6 +49,16 @@ public final class TrimResult {
 
     public long getSkippedClaimed() {
         return skippedClaimed;
+    }
+
+    /**
+     * Existing candidate chunks that no claim provider protects and that pass the inhabited
+     * bound, so they are eligible for deletion. Together with {@link #getSkippedClaimed()} and
+     * {@link #getKeptInhabited()} this splits the scanned candidate chunks into the three
+     * mutually exclusive buckets reported by the dry-run.
+     */
+    public long getUnclaimedEligible() {
+        return unclaimedEligible;
     }
 
     public long getElapsedMillis() {

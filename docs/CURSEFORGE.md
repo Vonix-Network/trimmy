@@ -1,6 +1,6 @@
 # CurseForge Submission Kit
 
-Copy-paste metadata and description for Trimmy 1.3.0 on CurseForge.
+Copy-paste metadata and description for Trimmy 1.4.0 on CurseForge.
 
 ## Project fields
 
@@ -94,7 +94,7 @@ All commands require operator permission (level 4; console or op). In-game use a
 
 - `/trimmy` — help
 - `/trimmy status` — threshold and claim provider counts per world
-- `/trimmy trim <dimension|all> <shape> <centerX> <centerZ> <radiusX> <radiusZ> [outside|inside] [ticks|inhabited=N] [dry-run]`
+- `/trimmy trim <dimension|all> <shape> <centerX> <centerZ> <radiusX> <radiusZ> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run]`
 - `/trimmy confirm` — execute the pending real trim
 - `/trimmy cancel` — clear pending trim
 - `/trimmy reload` — reload `config/trimmy.json`
@@ -154,40 +154,40 @@ MIT License. Original clean-room implementation by Vonix Network; inspired by Ch
 Source: https://github.com/Vonix-Network/trimmy
 ```
 
-## File upload metadata (release 1.3.0)
+## File upload metadata (release 1.4.0)
 
-Upload all fourteen assets from GitHub release `v1.3.0`. Set the exact game version and
+Upload all fourteen assets from GitHub release `v1.4.0`. Set the exact game version and
 loader on each file; both Forge/Fabric/NeoForge variants must match their MC column.
 
 | File | Game version | Mod loader | Dependency | Release type |
 | --- | --- | --- | --- | --- |
-| `trimmy-1.16.5-fabric-1.3.0.jar` | 1.16.5 | Fabric | Fabric API (required) | Release |
-| `trimmy-1.16.5-forge-1.3.0.jar` | 1.16.5 | Forge | — | Release |
-| `trimmy-1.17.1-fabric-1.3.0.jar` | 1.17.1 | Fabric | Fabric API (required) | Release |
-| `trimmy-1.17.1-forge-1.3.0.jar` | 1.17.1 | Forge | — | Release |
-| `trimmy-1.18.2-fabric-1.3.0.jar` | 1.18.2 | Fabric | Fabric API (required) | Release |
-| `trimmy-1.18.2-forge-1.3.0.jar` | 1.18.2 | Forge | — | Release |
-| `trimmy-1.19.2-fabric-1.3.0.jar` | 1.19.2 | Fabric | Fabric API (required) | Release |
-| `trimmy-1.19.2-forge-1.3.0.jar` | 1.19.2 | Forge | — | Release |
-| `trimmy-1.20.1-fabric-1.3.0.jar` | 1.20.1 | Fabric | Fabric API (required) | Release |
-| `trimmy-1.20.1-forge-1.3.0.jar` | 1.20.1 | Forge | — | Release |
-| `trimmy-1.21.1-fabric-1.3.0.jar` | 1.21.1 | Fabric | Fabric API (required) | Release |
-| `trimmy-1.21.1-neoforge-1.3.0.jar` | 1.21.1 | NeoForge | — | Release |
-| `trimmy-26.1.2-neoforge-1.3.0.jar` | 26.1.2 | NeoForge | — | Release |
-| `trimmy-paper-1.3.0.jar` | 1.18.2–1.21.x | Paper/Spigot plugin | GriefPrevention / `claims.json` optional | Release |
+| `trimmy-1.16.5-fabric-1.4.0.jar` | 1.16.5 | Fabric | Fabric API (required) | Release |
+| `trimmy-1.16.5-forge-1.4.0.jar` | 1.16.5 | Forge | — | Release |
+| `trimmy-1.17.1-fabric-1.4.0.jar` | 1.17.1 | Fabric | Fabric API (required) | Release |
+| `trimmy-1.17.1-forge-1.4.0.jar` | 1.17.1 | Forge | — | Release |
+| `trimmy-1.18.2-fabric-1.4.0.jar` | 1.18.2 | Fabric | Fabric API (required) | Release |
+| `trimmy-1.18.2-forge-1.4.0.jar` | 1.18.2 | Forge | — | Release |
+| `trimmy-1.19.2-fabric-1.4.0.jar` | 1.19.2 | Fabric | Fabric API (required) | Release |
+| `trimmy-1.19.2-forge-1.4.0.jar` | 1.19.2 | Forge | — | Release |
+| `trimmy-1.20.1-fabric-1.4.0.jar` | 1.20.1 | Fabric | Fabric API (required) | Release |
+| `trimmy-1.20.1-forge-1.4.0.jar` | 1.20.1 | Forge | — | Release |
+| `trimmy-1.21.1-fabric-1.4.0.jar` | 1.21.1 | Fabric | Fabric API (required) | Release |
+| `trimmy-1.21.1-neoforge-1.4.0.jar` | 1.21.1 | NeoForge | — | Release |
+| `trimmy-26.1.2-neoforge-1.4.0.jar` | 26.1.2 | NeoForge | — | Release |
+| `trimmy-paper-1.4.0.jar` | 1.18.2–1.21.x | Paper/Spigot plugin | GriefPrevention / `claims.json` optional | Release |
 
-Suggested file display name prefix: `Trimmy 1.3.0 — MC 1.18.2 Forge` (etc.).
+Suggested file display name prefix: `Trimmy 1.4.0 — MC 1.18.2 Forge` (etc.).
 Do not upload `-sources`, `-dev-shadow`, or `-common-transformProduction*` jars.
 
-## File changelog (paste into each 1.3.0 file changelog)
+## File changelog (paste into each 1.4.0 file changelog)
 
 ```text
-Trimmy 1.3.0 — 14-lane matrix with pre-1.18 support
+Trimmy 1.4.0 — 14-lane matrix with pre-1.18 support
 
 - Pre-1.18 lanes added: 1.16.5 Fabric+Forge (Java 11 target) and 1.17.1 Fabric+Forge (Java 17).
 - Pre-1.18 chunk NBT support: reads InhabitedTime from root Level compound.
 - 1.16.5/1.17.1 lanes use a no-op region-cache handler; restart immediately after a real trim.
-- Paper/Spigot plugin lane (trimmy-paper-1.3.0.jar) with GriefPrevention + claims.json.
+- Paper/Spigot plugin lane (trimmy-paper-1.4.0.jar) with GriefPrevention + claims.json.
 - Cadmus 1.x/2.x claim reading, force-loaded chunk protection (chunks.dat).
 - Shared core + per-version loader glue; original dependency-free JSON parser; no third-party libraries bundled.
 - 37 unit tests per lane; all 14 CI lanes green; live Forge 1.18.2 1.2.0 smoke test passed with 0 skipped regions (1.3.0 core adds pre-1.18 NBT fallback).
@@ -200,6 +200,6 @@ Trimmy 1.3.0 — 14-lane matrix with pre-1.18 support
 - [ ] Game versions 1.16.5, 1.17.1, 1.18.2, 1.19.2, 1.20.1, 1.21.1, 26.1.2 listed.
 - [ ] Loaders Forge, NeoForge, Fabric enabled (each file tagged with its exact loader).
 - [ ] Fabric API dependency added only on the six Fabric files.
-- [ ] Ten 1.3.0 jars uploaded from the GitHub release; source/issues/docs links set.
+- [ ] Fourteen 1.4.0 jars uploaded from the GitHub release; source/issues/docs links set.
 - [ ] Description mentions 1.18.2 Forge is live-server smoke-tested; other lanes are CI-built/unit-tested and should be dry-run verified before real trims.
 - [ ] `SHA256SUMS` from the GitHub release kept for reference; uploaded files match release asset hashes.

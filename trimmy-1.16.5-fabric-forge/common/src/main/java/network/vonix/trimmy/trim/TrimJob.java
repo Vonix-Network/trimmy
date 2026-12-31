@@ -19,6 +19,19 @@ import java.util.stream.Stream;
  * chunk entries. A region is removed as a whole (with matching POI/entity files) when all
  * 1024 chunk positions qualify; partial trims zero only the deleted location entries and
  * clean matching POI/entity entries and external .mcc files.
+ *
+ * <p>Two selection modes exist:
+ * <ul>
+ *   <li>Inhabited mode (default, unchanged): a chunk is deleted when it is unclaimed and its
+ *       InhabitedTime matches the filter.</li>
+ *   <li>Unclaimed mode: a chunk is deleted when it is unclaimed. The filter may be
+ *       {@code null}, which means no inhabited bound applies and every unclaimed chunk in the
+ *       selection is eligible, including long-inhabited player builds that were never
+ *       claimed.</li>
+ * </ul>
+ *
+ * <p>Claim protection is evaluated before the inhabited filter in both modes and a claimed
+ * chunk always blocks whole-region deletion.
  */
 public final class TrimJob {
     private static final int SECTOR_SIZE = 4096;
@@ -39,6 +52,19 @@ public final class TrimJob {
     public TrimJob(final Path regionDirectory, final Path poiDirectory, final Path entitiesDirectory,
                    final TrimShape shape, final boolean inside, final InhabitedTimeFilter filter,
                    final ChunkClaims claims, final boolean dryRun) {
+        this(regionDirectory, poiDirectory, entitiesDirectory, shape, inside, filter, claims, dryRun, false);
+    }
+
+    /**
+     * @param unclaimedOnly when true the trim deletes every unclaimed chunk in the selection;
+     *                      {@code filter} may be {@code null} to apply no inhabited bound
+     */
+    public TrimJob(final Path regionDirectory, final Path poiDirectory, final Path entitiesDirectory,
+                   final TrimShape shape, final boolean inside, final InhabitedTimeFilter filter,
+                   final ChunkClaims claims, final boolean dryRun, final boolean unclaimedOnly) {
+        if (!unclaimedOnly && filter == null) {
+            throw new IllegalArgumentException("inhabited mode requires an inhabited time filter");
+        }
         this.regionDirectory = regionDirectory;
         this.poiDirectory = poiDirectory;
         this.entitiesDirectory = entitiesDirectory;
@@ -47,6 +73,11 @@ public final class TrimJob {
         this.filter = filter;
         this.claims = claims == null ? ClaimIndex.EMPTY : claims;
         this.dryRun = dryRun;
+    }
+
+    /** Stable mode label for the report lines: {@code unclaimed} or {@code inhabited}. */
+    public static String modeName(final boolean unclaimedOnly) {
+        return unclaimedOnly ? "unclaimed" : "inhabited";
     }
 
     public TrimResult run(final ProgressListener listener) {
@@ -116,6 +147,7 @@ public final class TrimJob {
             int eligiblePositions = 0;
             int localKeptInhabited = 0;
             int localSkippedClaimed = 0;
+            int localUnclaimedEligible = 0;
 
             try {
                 for (int offsetX = 0; offsetX < 32; ++offsetX) {
@@ -143,11 +175,13 @@ public final class TrimJob {
                         }
                         existingChunks++;
                         final long inhabitedTime = region.readInhabitedTime(chunkX, chunkZ);
-                        if (!filter.matches(inhabitedTime)) {
+                        // A null filter means "no inhabited bound": every unclaimed chunk qualifies.
+                        if (filter != null && !filter.matches(inhabitedTime)) {
                             localKeptInhabited++;
                             continue;
                         }
                         eligiblePositions++;
+                        localUnclaimedEligible++;
                         final int slot = offsetX + offsetZ * 32;
                         eligibleSlots.add(slot);
                         chunkAllocatedBytes += (long) region.sectorCount(chunkX, chunkZ) * SECTOR_SIZE;
@@ -174,6 +208,7 @@ public final class TrimJob {
 
             result.keptInhabited += localKeptInhabited;
             result.skippedClaimed += localSkippedClaimed;
+            result.unclaimedEligible += localUnclaimedEligible;
             final boolean wholeRegion = eligiblePositions == 1024;
             if (wholeRegion) {
                 final long freed = regionFileSize + poiFileSize + entitiesFileSize + externalBytes;

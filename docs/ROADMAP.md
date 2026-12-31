@@ -1,6 +1,6 @@
 # Roadmap
 
-Trimmy 1.3.0 ships ten CI-tested lanes: all nine VSU-style mod cells plus a
+Trimmy 1.4.0 ships ten CI-tested lanes: all nine VSU-style mod cells plus a
 Paper/Spigot plugin lane sharing the same pure core.
 
 ## Loader / version matrix
@@ -17,7 +17,7 @@ Paper/Spigot plugin lane sharing the same pure core.
 
 - 1.16.5/1.17.1 Fabric + Forge lanes with pre-1.18 `Level.InhabitedTime` NBT
   support and a Java 11 target for 1.16.5 (no-op cache eviction; restart required).
-- Paper/Spigot plugin lane sharing the shared core (`trimmy-paper-1.3.0.jar`).
+- Paper/Spigot plugin lane sharing the shared core (`trimmy-paper-1.4.0.jar`).
 - Cadmus claim reader (1.x + 2.x layouts).
 - Force-loaded chunk protection (`data/chunks.dat`).
 - GriefPrevention flat-file claim reader and optional `claims.json` generic claims

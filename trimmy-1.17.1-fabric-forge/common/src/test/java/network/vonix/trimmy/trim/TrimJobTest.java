@@ -250,4 +250,118 @@ public class TrimJobTest {
         assertEquals(1, skipped.getSkippedRegions());
         assertArrayEquals(brokenBefore, Files.readAllBytes(broken));
     }
+
+    @Test
+    public void unclaimedModeWithoutBoundDeletesLongInhabitedUnclaimedChunks() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        final Path region = TestWorlds.writeRegion(regionDir, 0, 0,
+                new TestWorlds.Entry(0, 10),
+                new TestWorlds.Entry(1, 100),
+                new TestWorlds.Entry(2, 7000),  // long inhabited but unclaimed -> deleted
+                new TestWorlds.Entry(3, 500),
+                new TestWorlds.Entry(4, 50));   // claimed -> skipped
+        final FlanClaims flanClaims = claims(world, "[{\"ID\":\"c1\",\"PosxXzZY\":[64,79,0,15,60]}]");
+
+        // null filter = no inhabited bound.
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), false,
+                null, flanClaims, false, true);
+        final TrimResult result = job.run(null);
+
+        // Candidates are the chunks outside the single-chunk shape: 1, 2, 3 and 4.
+        // Chunk 4 is claimed, so 1, 2 and 3 are deleted even though chunk 2 is long inhabited.
+        assertEquals(3L, result.getChunksDeleted());
+        assertEquals("claimed chunk is still protected", 1L, result.getSkippedClaimed());
+        assertEquals(0L, result.getKeptInhabited());
+        assertEquals(3L, result.getUnclaimedEligible());
+
+        assertFalse(hasChunk(region, 1, 0));
+        assertFalse("long inhabited but unclaimed chunk must go", hasChunk(region, 2, 0));
+        assertFalse(hasChunk(region, 3, 0));
+        assertTrue("claimed chunk must survive", hasChunk(region, 4, 0));
+        assertEquals(50L, inhabitedTime(region, 4, 0));
+    }
+
+    @Test
+    public void unclaimedModeWithBoundKeepsChunksAboveTheBound() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        final Path region = TestWorlds.writeRegion(regionDir, 0, 0,
+                new TestWorlds.Entry(0, 10),
+                new TestWorlds.Entry(1, 100),
+                new TestWorlds.Entry(2, 7000),  // above the bound -> kept
+                new TestWorlds.Entry(3, 500),
+                new TestWorlds.Entry(4, 50));   // claimed -> skipped
+        final FlanClaims flanClaims = claims(world, "[{\"ID\":\"c1\",\"PosxXzZY\":[64,79,0,15,60]}]");
+
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), false,
+                new InhabitedTimeFilter(6000), flanClaims, false, true);
+        final TrimResult result = job.run(null);
+
+        // Candidates outside the shape: 1, 2, 3 and 4. Chunk 4 is claimed, chunk 2 is above
+        // the bound, so only chunks 1 and 3 are deleted.
+        assertEquals(2L, result.getChunksDeleted());
+        assertEquals(1L, result.getKeptInhabited());
+        assertEquals(1L, result.getSkippedClaimed());
+        assertEquals(2L, result.getUnclaimedEligible());
+
+        assertFalse(hasChunk(region, 1, 0));
+        assertTrue(hasChunk(region, 2, 0));
+        assertEquals(7000L, inhabitedTime(region, 2, 0));
+        assertFalse(hasChunk(region, 3, 0));
+        assertTrue(hasChunk(region, 4, 0));
+    }
+
+    @Test
+    public void unclaimedModeDryRunCountsSplitAndChangesNothing() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        final Path region = TestWorlds.writeRegion(regionDir, 0, 0,
+                new TestWorlds.Entry(0, 10),
+                new TestWorlds.Entry(1, 100),
+                new TestWorlds.Entry(2, 7000),
+                new TestWorlds.Entry(3, 500),
+                new TestWorlds.Entry(4, 50));
+        final byte[] before = Files.readAllBytes(region);
+        final FlanClaims flanClaims = claims(world, "[{\"ID\":\"c1\",\"PosxXzZY\":[64,79,0,15,60]}]");
+
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), false,
+                null, flanClaims, true, true);
+        final TrimResult result = job.run(null);
+
+        assertTrue(result.isDryRun());
+        assertEquals(3L, result.getChunksDeleted());
+        assertEquals(1L, result.getSkippedClaimed());
+        assertEquals(3L, result.getUnclaimedEligible());
+        assertArrayEquals("dry-run must not change region file", before, Files.readAllBytes(region));
+        assertTrue(hasChunk(region, 2, 0));
+    }
+
+    @Test
+    public void unclaimedModeStillHonoursTheShapeSide() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        final Path region = TestWorlds.writeRegion(regionDir, 0, 0,
+                new TestWorlds.Entry(0, 10),
+                new TestWorlds.Entry(1, 100));
+
+        // outside the single-chunk shape -> chunk (1,0) is not a candidate.
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), false,
+                null, FlanClaims.EMPTY, false, true);
+        final TrimResult result = job.run(null);
+        assertEquals(1L, result.getChunksDeleted());
+        assertTrue(hasChunk(region, 0, 0));
+        assertFalse(hasChunk(region, 1, 0));
+    }
+
+    @Test
+    public void inhabitedModeStillRequiresAFilter() {
+        try {
+            new TrimJob(java.nio.file.Paths.get("."), null, null, shape(0, 0, 0), false,
+                    null, FlanClaims.EMPTY, true, false);
+            org.junit.Assert.fail("expected rejection");
+        } catch (final IllegalArgumentException expected) {
+            // expected
+        }
+    }
 }

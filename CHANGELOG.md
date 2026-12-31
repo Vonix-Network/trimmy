@@ -2,6 +2,43 @@
 
 All notable changes to Trimmy are documented here. Versioning follows semver.
 
+## [1.4.0] — 2026-12-31
+
+Explicit unclaimed-only trim mode. Previously Trimmy could only delete chunks by
+inhabited time, skipping claimed chunks; a very large inhabited threshold was the
+usual workaround for "delete everything unclaimed", but that also deleted long
+inhabited unclaimed player builds.
+
+### Added
+- **`unclaimed` trim mode** (`/trimmy trim <dim> <shape> <cx> <cz> <rx> <rz> unclaimed
+  [...]`): deletes every chunk in the selection that no claim provider protects.
+  It is opt-in and additive — without the `unclaimed` token the inhabited-time
+  behaviour is byte-for-byte unchanged.
+- **Combinable with the inhabited threshold**: `unclaimed inhabited=6000` (or a bare
+  `6000` token) deletes only unclaimed chunks whose `InhabitedTime` is at or below the
+  bound. Without an explicit bound, no inhabited limit applies and every unclaimed
+  chunk in the selection is eligible.
+- **Dry-run count split**: the scan/result lines now report `unclaimed_eligible`
+  alongside `skipped_claimed` and `kept_inhabited`, per dimension, so the claimed
+  versus unclaimed-eligible split is visible before anything is deleted.
+- **New report fields**: `mode=inhabited|unclaimed` and `inhabited_bound=<ticks>|none`
+  on `TRIMMY_SCAN`, `TRIMMY_SCAN_TOTAL` and `TRIMMY_RESULT`.
+- **Explicit confirm warning**: a real (non-dry-run) unclaimed trim without an
+  inhabited bound prints a warning that unclaimed inhabited builds are included before
+  the `/trimmy confirm` prompt; the confirmation flow itself is unchanged.
+- 48 unit tests per lane (was 37), covering unclaimed parsing, bounded and unbounded
+  unclaimed selection, the dry-run count split and the claim-protection guarantee.
+
+### Changed
+- Version bumped to 1.4.0 across all lanes; the fourteen-lane CI matrix and the
+  fourteen-asset release workflow are unchanged.
+
+### Unchanged
+- Claim detection stays fail-closed: if any claim source cannot be read the trim
+  aborts and nothing is deleted.
+- Claimed chunks are never deleted, in either mode.
+- Inhabited-only mode keeps its previous selection and reporting semantics.
+
 ## [1.3.0] — 2026-12-24
 
 Pre-1.18 coverage: Minecraft 1.16.5 and 1.17.1 lanes (Fabric + Forge).

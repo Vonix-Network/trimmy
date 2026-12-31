@@ -1,4 +1,4 @@
-# Test evidence — Trimmy 1.3.0 (14-lane matrix)
+# Test evidence — Trimmy 1.4.0 (14-lane matrix)
 
 ## Automated tests (GitHub Actions)
 
@@ -23,23 +23,32 @@ All **fourteen lanes** build and pass **37 unit tests** each (the shared suite u
 | 1.21.1 | Fabric | 21 | `trimmy-1.21.1-fabric-neoforge` | PASS |
 | 1.21.1 | NeoForge | 21 | `trimmy-1.21.1-fabric-neoforge` | PASS |
 | 26.1.2 | NeoForge | 25 | `trimmy-26.1.2-neoforge` | PASS |
-| Paper/Spigot | Plugin | 17 | `trimmy-paper` | PASS (`trimmy-paper-1.3.0.jar`) |
+| Paper/Spigot | Plugin | 17 | `trimmy-paper` | PASS (`trimmy-paper-1.4.0.jar`) |
 
-Each lane uploads its release jar (`trimmy-<mc>-<loader>-1.3.0.jar`; paper lane
-`trimmy-paper-1.3.0.jar`); verified metadata: Forge/NeoForge `license="MIT"`, `version="1.3.0"`,
+Each lane uploads its release jar (`trimmy-<mc>-<loader>-1.4.0.jar`; paper lane
+`trimmy-paper-1.4.0.jar`); verified metadata: Forge/NeoForge `license="MIT"`, `version="1.4.0"`,
 `displayTest="IGNORE_SERVER_VERSION"`; Fabric `"id":"trimmy"`,
-`"version":"1.3.0"`, `"license":"MIT"`, `"environment":"server"`. No nested `.jar`
+`"version":"1.4.0"`, `"license":"MIT"`, `"environment":"server"`. No nested `.jar`
 entries in any lane.
 
-### Unit test inventory (37 tests per lane)
+### Unit test inventory (48 tests per lane)
 
-- `TrimOptionsTest` (5): default threshold 6000, `outside 6000 dry-run`,
-  `inhabited=6000`, `inhabited=min..max`, `s/m/h/d` suffixes, invalid tokens.
-- `TrimJobTest` (7): dry-run leaves region bytes unchanged, inhabited filtering
+- `TrimOptionsTest` (11): default threshold 6000, `outside 6000 dry-run`,
+  `inhabited=6000`, `inhabited=min..max`, `s/m/h/d` suffixes, invalid tokens,
+  **unclaimed mode is opt-in and leaves the default unchanged**, **unclaimed without a
+  bound disables the inhabited limit**, **unclaimed combines with an explicit bound**,
+  **unclaimed accepts a bare tick bound**, **unclaimed is order-independent**, and
+  **unclaimed rejects two bounds**.
+- `TrimJobTest` (12): dry-run leaves region bytes unchanged, inhabited filtering
   plus claim skip, POI cleanup on partial trim, whole-region + POI deletion,
   boundary `6000` deleted / `6001` kept, external `.mcc` accounting/deletion,
   corrupt region skipped fail-safe, **unpadded final region sector accepted**
-  (regression test for non-4KiB-aligned live region files).
+  (regression test for non-4KiB-aligned live region files),
+  **unclaimed mode without a bound deletes long-inhabited unclaimed chunks while
+  claimed chunks survive**, **unclaimed mode with a bound keeps chunks above the
+  bound**, **unclaimed dry-run reports the claimed/unclaimed split and changes
+  nothing**, **unclaimed mode still honours the shape side**, and **inhabited mode
+  still requires a filter**.
 - `FlanClaimsTest` (3): subclaims, `!AdminClaims.json`, negative coordinates,
   missing dir, malformed JSON fails closed (original `data.Json` parser).
 - `OpenPartiesClaimsTest` (4): OPAC `player-claims/*.nbt` layout, gzip files,
@@ -64,7 +73,7 @@ entries in any lane.
 ## Live Forge 1.18.2 server smoke test (1.3.0)
 
 Server: Forge 1.18.2-40.2.17, Java 17, lane jar
-`trimmy-1.18.2-forge-1.3.0.jar`, fresh vanilla 1.18.2 test world (`world/`) with
+`trimmy-1.18.2-forge-1.4.0.jar`, fresh vanilla 1.18.2 test world (`world/`) with
 2,025 spawn chunks across 4 regions and two synthetic out-of-spawn regions
 (`r.50.50`, `r.51.50`):
 

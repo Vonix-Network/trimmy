@@ -9,7 +9,7 @@ claimed chunk safe. No world download, no client mod, no external services.
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5%20%E2%80%93%2026.1.2-62B47A.png)
 
-> **Current release:** 1.3.0 — all fourteen lanes built by CI: **1.16.5/1.17.1/
+> **Current release:** 1.4.0 — all fourteen lanes built by CI: **1.16.5/1.17.1/
 > 1.18.2/1.19.2/1.20.1 Fabric + Forge**, 1.21.1 Fabric + NeoForge, 26.1.2
 > NeoForge, and the **Paper/Spigot plugin** (1.18.2–1.21.x).
 
@@ -19,15 +19,15 @@ claimed chunk safe. No world download, no client mod, no external services.
 
 | Minecraft | Forge | NeoForge | Fabric | Java | Jar pattern |
 | --- | --- | --- | --- | --- | --- |
-| 1.16.5 | ✅ 36.2.x | — | ✅ loader 0.15.11 / API 0.42.0+1.16 | 11+ | `trimmy-1.16.5-<loader>-1.3.0.jar` |
-| 1.17.1 | ✅ 37.1.x | — | ✅ loader 0.19.2 / API 0.46.1+1.17 | 17 | `trimmy-1.17.1-<loader>-1.3.0.jar` |
-| 1.18.2 | ✅ | — | ✅ | 17 | `trimmy-1.18.2-<loader>-1.3.0.jar` |
-| 1.19.2 | ✅ | — | ✅ | 17 | `trimmy-1.19.2-<loader>-1.3.0.jar` |
-| 1.20.1 | ✅ | — | ✅ | 17 | `trimmy-1.20.1-<loader>-1.3.0.jar` |
-| 1.21.1 | — | ✅ | ✅ | 21 | `trimmy-1.21.1-<loader>-1.3.0.jar` |
-| 26.1.2 | — | ✅ | — | 25 | `trimmy-26.1.2-neoforge-1.3.0.jar` |
+| 1.16.5 | ✅ 36.2.x | — | ✅ loader 0.15.11 / API 0.42.0+1.16 | 11+ | `trimmy-1.16.5-<loader>-1.4.0.jar` |
+| 1.17.1 | ✅ 37.1.x | — | ✅ loader 0.19.2 / API 0.46.1+1.17 | 17 | `trimmy-1.17.1-<loader>-1.4.0.jar` |
+| 1.18.2 | ✅ | — | ✅ | 17 | `trimmy-1.18.2-<loader>-1.4.0.jar` |
+| 1.19.2 | ✅ | — | ✅ | 17 | `trimmy-1.19.2-<loader>-1.4.0.jar` |
+| 1.20.1 | ✅ | — | ✅ | 17 | `trimmy-1.20.1-<loader>-1.4.0.jar` |
+| 1.21.1 | — | ✅ | ✅ | 21 | `trimmy-1.21.1-<loader>-1.4.0.jar` |
+| 26.1.2 | — | ✅ | — | 25 | `trimmy-26.1.2-neoforge-1.4.0.jar` |
 
-**Paper / Spigot plugin:** `trimmy-paper-1.3.0.jar` — one Bukkit plugin jar for
+**Paper / Spigot plugin:** `trimmy-paper-1.4.0.jar` — one Bukkit plugin jar for
 Paper/Spigot servers on Minecraft 1.18.2–1.21.x (compiled against Bukkit 1.18.2 API,
 Java 17). Install in `plugins/`, configure `plugins/Trimmy/trimmy.json`, and use
 Bukkit world names (`world`, `world_nether`, `world_the_end`, `all`) or dimension
@@ -74,6 +74,7 @@ server itself**:
 | Area | What Trimmy does |
 | --- | --- |
 | Filter | `InhabitedTime` range filter, inclusive, default `<= 6000` ticks; `ticks`, `inhabited=N`, `inhabited=min..max`, `s/m/h/d` suffixes |
+| Unclaimed mode | `unclaimed` deletes every chunk no claim provider protects, optionally still bounded by `inhabited=N`; unbounded unclaimed trims warn before the confirm prompt |
 | Selection | Chunk-aligned `square` / `circle` shapes, `inside` / `outside`, all dimensions or one dimension |
 | Claim protection | Flan 1.11.x, Open Parties and Claims, FTB Chunks 1.18.x, ClaimChunk, Cadmus (1.x/2.x), GriefPrevention (Paper flat-file), force-loaded chunks (`chunks.dat`), optional `claims.json`; fail-closed; protected chunks block whole-region deletion |
 | Dry-run | Scan-only, byte-identical files verified, per-dimension and total machine-readable summary lines |
@@ -86,10 +87,10 @@ server itself**:
 
 1. Pick the jar matching your server's Minecraft version and loader from
    [GitHub Releases](https://github.com/Vonix-Network/trimmy/releases/latest)
-   (e.g. `trimmy-1.18.2-forge-1.3.0.jar` for Claws of Berk or
-   `trimmy-1.21.1-neoforge-1.3.0.jar` for the Vonix NeoForge 1.21.1 servers).
+   (e.g. `trimmy-1.18.2-forge-1.4.0.jar` for Claws of Berk or
+   `trimmy-1.21.1-neoforge-1.4.0.jar` for the Vonix NeoForge 1.21.1 servers).
 2. Drop it into the server's `mods/` folder (Fabric servers also need Fabric API).
-   For Paper/Spigot, place `trimmy-paper-1.3.0.jar` in `plugins/` instead.
+   For Paper/Spigot, place `trimmy-paper-1.4.0.jar` in `plugins/` instead.
 3. Restart the server. Trimmy creates `config/trimmy.json` (mods) or
    `plugins/Trimmy/trimmy.json` (Paper) with safe defaults.
 4. From the server console (no leading slash), flush and scan:
@@ -150,7 +151,7 @@ before a real trim. Details and schemas:
 | --- | --- |
 | `/trimmy` | Help / usage summary |
 | `/trimmy status` | Show world count, configured threshold, and per-world claim provider counts |
-| `/trimmy trim <dimension\|all> <shape> <cx> <cz> <rx> <rz> [outside\|inside] [ticks\|inhabited=N] [dry-run]` | Scan or trim chunks |
+| `/trimmy trim <dimension\|all> <shape> <cx> <cz> <rx> <rz> [outside\|inside] [unclaimed] [ticks\|inhabited=N] [dry-run]` | Scan or trim chunks |
 | `/trimmy confirm` | Execute the pending real trim (within timeout) |
 | `/trimmy cancel` | Clear the pending trim |
 | `/trimmy reload` | Reload `config/trimmy.json` |

@@ -4,16 +4,40 @@ import java.util.Locale;
 
 /**
  * Parses the optional tokens after {@code chunky trim <world> <shape> <cx> <cz> <rx> <rz>}:
- * {@code [outside|inside]} {@code [<maxTicks>|inhabited=<maxTicks>|inhabited=<min>..<max>]} {@code [dry-run]}.
+ * {@code [outside|inside]} {@code [unclaimed]} {@code [<maxTicks>|inhabited=<maxTicks>|inhabited=<min>..<max>]}
+ * {@code [dry-run]}.
+ *
+ * <p>{@code unclaimed} switches the trim to unclaimed-only mode: every chunk in the
+ * selection that no claim provider protects is eligible for deletion, regardless of how
+ * long it has been inhabited. Without an explicit inhabited bound that means <em>all</em>
+ * unclaimed chunks, including long-inhabited player builds that were never claimed, so the
+ * command layer warns about it before the operator confirms. Combining {@code unclaimed}
+ * with {@code inhabited=<maxTicks>} keeps the inhabited-time bound and only deletes
+ * unclaimed chunks at or below that threshold.
+ *
+ * <p>Without {@code unclaimed} the behaviour is unchanged: the inhabited-time filter decides
+ * what is deleted and claimed chunks are skipped.
  */
 public final class TrimOptions {
+    /**
+     * Report value for the inhabited bound when unclaimed mode runs without one. Chosen as a
+     * negative number so machine parsers that read {@code threshold_ticks} as an integer keep
+     * working; {@code mode=unclaimed} plus {@code inhabited_bound=none} disambiguate it.
+     */
+    public static final long UNBOUNDED = -1L;
+
     private final boolean inside;
     private final boolean dryRun;
+    private final boolean unclaimed;
+    private final boolean inhabitedBounded;
     private final InhabitedTimeFilter inhabitedFilter;
 
-    private TrimOptions(final boolean inside, final boolean dryRun, final InhabitedTimeFilter inhabitedFilter) {
+    private TrimOptions(final boolean inside, final boolean dryRun, final boolean unclaimed,
+                        final boolean inhabitedBounded, final InhabitedTimeFilter inhabitedFilter) {
         this.inside = inside;
         this.dryRun = dryRun;
+        this.unclaimed = unclaimed;
+        this.inhabitedBounded = inhabitedBounded;
         this.inhabitedFilter = inhabitedFilter;
     }
 
@@ -21,6 +45,7 @@ public final class TrimOptions {
         boolean inside = false;
         boolean sideSeen = false;
         boolean dryRun = false;
+        boolean unclaimed = false;
         InhabitedTimeFilter filter = null;
         for (int i = startIndex; i < args.length; ++i) {
             final String token = args[i];
@@ -40,6 +65,8 @@ public final class TrimOptions {
                 }
                 inside = true;
                 sideSeen = true;
+            } else if ("unclaimed".equals(lower)) {
+                unclaimed = true;
             } else if ("dry-run".equals(lower) || "dryrun".equals(lower) || "dry_run".equals(lower)) {
                 dryRun = true;
             } else if (lower.startsWith("inhabited=")) {
@@ -53,10 +80,21 @@ public final class TrimOptions {
                 throw new IllegalArgumentException(token);
             }
         }
+        final boolean bounded;
         if (filter == null) {
-            filter = new InhabitedTimeFilter(defaultMaxTicks);
+            if (unclaimed) {
+                // Unclaimed mode without an explicit bound deletes every unclaimed chunk.
+                filter = new InhabitedTimeFilter(0L, Long.MAX_VALUE);
+                bounded = false;
+            } else {
+                // Unchanged default behaviour: the configured inhabited-time threshold applies.
+                filter = new InhabitedTimeFilter(defaultMaxTicks);
+                bounded = true;
+            }
+        } else {
+            bounded = true;
         }
-        return new TrimOptions(inside, dryRun, filter);
+        return new TrimOptions(inside, dryRun, unclaimed, bounded, filter);
     }
 
     private static InhabitedTimeFilter parseInhabited(final String value) {
@@ -121,6 +159,38 @@ public final class TrimOptions {
 
     public boolean isDryRun() {
         return dryRun;
+    }
+
+    /** True when the trim targets unclaimed chunks only. */
+    public boolean isUnclaimed() {
+        return unclaimed;
+    }
+
+    /**
+     * True when an inhabited-time bound is applied. Always true outside unclaimed mode; in
+     * unclaimed mode it is false only when no explicit bound was given, in which case every
+     * unclaimed chunk is eligible.
+     */
+    public boolean isInhabitedBounded() {
+        return inhabitedBounded;
+    }
+
+    /** True when unclaimed mode runs without an inhabited bound: the dangerous combination. */
+    public boolean isUnboundedUnclaimed() {
+        return unclaimed && !inhabitedBounded;
+    }
+
+    /** Stable mode label used in the report lines: {@code unclaimed} or {@code inhabited}. */
+    public String modeName() {
+        return unclaimed ? "unclaimed" : "inhabited";
+    }
+
+    /**
+     * The inhabited bound applied to this trim, or {@link #UNBOUNDED} when unclaimed mode runs
+     * without one.
+     */
+    public long effectiveMaxTicks() {
+        return inhabitedBounded ? inhabitedFilter.maxTicks() : UNBOUNDED;
     }
 
     public InhabitedTimeFilter inhabitedFilter() {

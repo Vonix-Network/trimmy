@@ -73,4 +73,66 @@ public class TrimOptionsTest {
             }
         }
     }
+
+    @Test
+    public void defaultBehaviourIsUnchangedWithoutUnclaimedFlag() {
+        final TrimOptions options = TrimOptions.parse(args("outside"), 7, 6000);
+        assertFalse("unclaimed mode must be opt-in", options.isUnclaimed());
+        assertEquals("inhabited", options.modeName());
+        assertTrue(options.isInhabitedBounded());
+        assertFalse(options.isUnboundedUnclaimed());
+        assertEquals(6000, options.effectiveMaxTicks());
+        assertTrue(options.inhabitedFilter().matches(6000));
+        assertFalse(options.inhabitedFilter().matches(6001));
+    }
+
+    @Test
+    public void unclaimedWithoutBoundDisablesTheInhabitedLimit() {
+        final TrimOptions options = TrimOptions.parse(args("outside", "unclaimed"), 7, 6000);
+        assertTrue(options.isUnclaimed());
+        assertEquals("unclaimed", options.modeName());
+        assertFalse("no explicit bound means no inhabited limit", options.isInhabitedBounded());
+        assertTrue(options.isUnboundedUnclaimed());
+        assertEquals(TrimOptions.UNBOUNDED, options.effectiveMaxTicks());
+        // The default threshold must not leak into unbounded unclaimed mode.
+        assertTrue(options.inhabitedFilter().matches(Long.MAX_VALUE));
+    }
+
+    @Test
+    public void unclaimedCombinesWithAnInhabitedBound() {
+        final TrimOptions options = TrimOptions.parse(args("outside", "unclaimed", "inhabited=6000"), 7, 6000);
+        assertTrue(options.isUnclaimed());
+        assertTrue(options.isInhabitedBounded());
+        assertFalse(options.isUnboundedUnclaimed());
+        assertEquals(6000, options.effectiveMaxTicks());
+        assertTrue(options.inhabitedFilter().matches(6000));
+        assertFalse(options.inhabitedFilter().matches(6001));
+    }
+
+    @Test
+    public void unclaimedAcceptsBareTicksAsAnExplicitBound() {
+        final TrimOptions options = TrimOptions.parse(args("outside", "unclaimed", "1234"), 7, 6000);
+        assertTrue(options.isUnclaimed());
+        assertTrue(options.isInhabitedBounded());
+        assertEquals(1234, options.effectiveMaxTicks());
+    }
+
+    @Test
+    public void unclaimedIsOrderIndependentAndWorksWithDryRun() {
+        final TrimOptions options = TrimOptions.parse(args("dry-run", "unclaimed", "inside"), 7, 6000);
+        assertTrue(options.isUnclaimed());
+        assertTrue(options.isDryRun());
+        assertTrue(options.isInside());
+        assertFalse(options.isInhabitedBounded());
+    }
+
+    @Test
+    public void unclaimedRejectsTwoInhabitedBoundsLikeOtherModes() {
+        try {
+            TrimOptions.parse(args("unclaimed", "6000", "7000"), 7, 6000);
+            fail("expected rejection");
+        } catch (final IllegalArgumentException expected) {
+            // expected
+        }
+    }
 }
