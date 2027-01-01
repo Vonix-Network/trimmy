@@ -1,6 +1,14 @@
 # Changelog
 
-All notable changes to Trimmy are documented here. Versioning follows semver.
+All notable changes to Trimmy are documented here. Versioning follows semver. The
+format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): newest
+release first, every user-visible change under Added / Changed / Fixed / Performance
+/ Documentation, and an `Unreleased` section kept at the top for work that has landed
+but is not in a tagged release yet.
+
+## [Unreleased]
+
+Nothing yet. Planned work lives in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## [1.6.0] — 2027-01-01
 
@@ -34,6 +42,12 @@ run on a schedule, or export a report.
   dimension as `TRIMMY_WARNINGS` / `TRIMMY_WARNING`.
 - `TrimJob` uses the already-known file size instead of statting each region twice,
   and reuses the POI/entity header length for byte accounting.
+- **Audited and already efficient (no code change needed):** claim lookups (each
+  provider stores a per-region `BitSet`, so a chunk check is a hash lookup plus a bit
+  test), dimension policy checks (one classification per dimension per command, not
+  per chunk), the deletion path (one `RandomAccessFile` per region, no per-chunk
+  reopen), and the logging facade (JDK `Logger`/slf4j, no formatting when a level is
+  disabled).
 
 ### Added
 
@@ -80,6 +94,13 @@ run on a schedule, or export a report.
   dry-run/confirm workflow and one-dimension-at-a-time real trims are unchanged.
 - Dry-run and real trims share the same scan path, so a dry-run still predicts the
   real result exactly.
+
+### Documentation
+
+- New [user guide](docs/GUIDE.md) (concepts, what a trim does on disk, first-trim
+  tutorial), [performance page](docs/PERFORMANCE.md) (cost model, benchmarks,
+  tuning) and [FAQ](docs/FAQ.md), plus updated index/README document tables and
+  command/config/safety/troubleshooting references for the 1.6.0 features.
 
 ## [1.5.0] — 2026-12-31
 
@@ -251,13 +272,6 @@ VSU-style multi-lane release: all nine Minecraft/loader cells build and test in 
 - `WorldTarget` computes dimension folders without version-specific
   `DimensionType` helpers and delegates cache eviction to the lane's
   `RegionCacheHandler`.
-
-## [Unreleased]
-
-### Roadmap
-- Larger version/loader matrix (1.16.5/1.17.1, 1.20.4/1.20.6, Forge 1.21.1),
-  additional Paper claim plugins (Towny, Residence, Lands, RedProtect, WorldGuard),
-  standalone offline CLI.
 
 ## [1.0.0] — 2026-12-23
 

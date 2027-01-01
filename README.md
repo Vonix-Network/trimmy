@@ -77,6 +77,7 @@ server itself**:
 | Unclaimed mode | `unclaimed` deletes every chunk no claim provider protects, optionally still bounded by `inhabited=N`; unbounded unclaimed trims warn before the confirm prompt |
 | Selection | Chunk-aligned `square` / `circle` shapes, `inside` / `outside`, all dimensions or one dimension |
 | Claim protection | Flan 1.11.x, Open Parties and Claims, FTB Chunks 1.18.x, ClaimChunk, Cadmus (1.x/2.x), GriefPrevention (Paper flat-file), force-loaded chunks (`chunks.dat`), optional `claims.json`; fail-closed; protected chunks block whole-region deletion |
+| Dimension safety | `deniedDimensions` denylist, automatic skipping of personal/pocket/per-player dimensions (even when allow-listed), unknown dimensions skipped fail-closed; skipped dimensions listed with reasons in `status`, dry-run and reports |
 | Dry-run | Scan-only, byte-identical files verified, per-dimension and total machine-readable summary lines |
 | Confirmation | Warning prompt with filter/claims summary, `/trimmy confirm` within 60 seconds (configurable), `/trimmy cancel` (also stops a running job safely) |
 | Region engine | Zero location entries in region + POI + entity files, delete external `.mcc`, remove whole regions when all 1024 positions qualify, skip unreadable regions; buffered chunk reads, region-level shape short-circuit, no NBT read for unbounded unclaimed scans |
@@ -84,7 +85,7 @@ server itself**:
 | Scheduling | Optional `[schedule]` automatic trims: interval, warning lead time, dry-run default, player-count guard, dimension list |
 | Reports | Timestamped JSON report per run with per-dimension deleted/kept/claimed/skipped counters, skipped-dimension reasons and reclaimable bytes |
 | Server safety | Single worker thread, one trim at a time, region cache eviction on the server thread after a real trim (mod lanes); Paper/Spigot plugin recommends immediate restart |
-| Operations | `/trimmy status`, `/trimmy reload`, TOML config, structured console markers (`TRIMMY_STATUS`, `TRIMMY_CLAIMS`, `TRIMMY_SCAN`, `TRIMMY_SCAN_TOTAL`, `TRIMMY_RESULT`, `TRIMMY_WARNINGS`, `TRIMMY_REPORT`) |
+| Operations | `/trimmy status`, `/trimmy reload`, TOML config, structured console markers (`TRIMMY_STATUS`, `TRIMMY_CLAIMS`, `TRIMMY_SCAN`, `TRIMMY_SCAN_TOTAL`, `TRIMMY_RESULT`, `TRIMMY_SKIPPED_DIMENSION`, `TRIMMY_WARNINGS`, `TRIMMY_REPORT`) |
 
 ## Quick start
 
@@ -123,6 +124,20 @@ trimmy confirm
 > autosaves racing the trim, but it does not stop the shutdown save from flushing
 > chunks already loaded in memory. See [docs/SAFETY.md](docs/SAFETY.md) for the
 > complete procedure and the vanilla spawn-area caveat.
+
+Once you trust the numbers, automate and audit it:
+
+- **Backup hook** — set `backupCommand` so every real trim backs up first and aborts
+  if the backup fails.
+- **Reports** — every run writes a JSON report (`trimmy-reports/`,
+  `TRIMMY_REPORT path=...`) with per-dimension deleted/kept/claimed counters and
+  skipped-dimension reasons.
+- **Schedule** — `[schedule]` runs automatic trims (dry-run by default) with a
+  warning announcement and a player-count guard; a real scheduled run is refused
+  without a backup hook.
+
+Step-by-step walkthrough: [docs/GUIDE.md](docs/GUIDE.md). Cost model and benchmarks:
+[docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 ## Claim protection
 
