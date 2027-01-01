@@ -3,34 +3,34 @@
 Operational checklist for publishing Trimmy releases. The same CI-built, SHA-verified
 lane jars must be used everywhere; never upload a locally rebuilt jar.
 
-## Release artifact matrix (1.4.0)
+## Release artifact matrix (1.5.0)
 
 Nine lane jars are produced per release (CI workflow `Build and Test Trimmy`; tag
 workflow `Release Trimmy` attaches all fourteen + `SHA256SUMS`):
 
 | Asset | MC | Loader | Depends on |
 | --- | --- | --- | --- |
-| `trimmy-1.16.5-fabric-1.4.0.jar` | 1.16.5 | Fabric | Fabric API |
-| `trimmy-1.16.5-forge-1.4.0.jar` | 1.16.5 | Forge | — |
-| `trimmy-1.17.1-fabric-1.4.0.jar` | 1.17.1 | Fabric | Fabric API |
-| `trimmy-1.17.1-forge-1.4.0.jar` | 1.17.1 | Forge | — |
-| `trimmy-1.18.2-fabric-1.4.0.jar` | 1.18.2 | Fabric | Fabric API |
-| `trimmy-1.18.2-forge-1.4.0.jar` | 1.18.2 | Forge | — |
-| `trimmy-1.19.2-fabric-1.4.0.jar` | 1.19.2 | Fabric | Fabric API |
-| `trimmy-1.19.2-forge-1.4.0.jar` | 1.19.2 | Forge | — |
-| `trimmy-1.20.1-fabric-1.4.0.jar` | 1.20.1 | Fabric | Fabric API |
-| `trimmy-1.20.1-forge-1.4.0.jar` | 1.20.1 | Forge | — |
-| `trimmy-1.21.1-fabric-1.4.0.jar` | 1.21.1 | Fabric | Fabric API |
-| `trimmy-1.21.1-neoforge-1.4.0.jar` | 1.21.1 | NeoForge | — |
-| `trimmy-26.1.2-neoforge-1.4.0.jar` | 26.1.2 | NeoForge | — |
-| `trimmy-paper-1.4.0.jar` | 1.18.2–1.21.x | Paper/Spigot plugin (Bukkit) | — (optional GriefPrevention / `claims.json`) |
+| `trimmy-1.16.5-fabric-1.5.0.jar` | 1.16.5 | Fabric | Fabric API |
+| `trimmy-1.16.5-forge-1.5.0.jar` | 1.16.5 | Forge | — |
+| `trimmy-1.17.1-fabric-1.5.0.jar` | 1.17.1 | Fabric | Fabric API |
+| `trimmy-1.17.1-forge-1.5.0.jar` | 1.17.1 | Forge | — |
+| `trimmy-1.18.2-fabric-1.5.0.jar` | 1.18.2 | Fabric | Fabric API |
+| `trimmy-1.18.2-forge-1.5.0.jar` | 1.18.2 | Forge | — |
+| `trimmy-1.19.2-fabric-1.5.0.jar` | 1.19.2 | Fabric | Fabric API |
+| `trimmy-1.19.2-forge-1.5.0.jar` | 1.19.2 | Forge | — |
+| `trimmy-1.20.1-fabric-1.5.0.jar` | 1.20.1 | Fabric | Fabric API |
+| `trimmy-1.20.1-forge-1.5.0.jar` | 1.20.1 | Forge | — |
+| `trimmy-1.21.1-fabric-1.5.0.jar` | 1.21.1 | Fabric | Fabric API |
+| `trimmy-1.21.1-neoforge-1.5.0.jar` | 1.21.1 | NeoForge | — |
+| `trimmy-26.1.2-neoforge-1.5.0.jar` | 26.1.2 | NeoForge | — |
+| `trimmy-paper-1.5.0.jar` | 1.18.2–1.21.x | Paper/Spigot plugin (Bukkit) | — (optional GriefPrevention / `claims.json`) |
 
 ## Build and verify via GitHub Actions
 
 1. Version bumped in `scripts/generate-lanes.py` (`VERSION`), `TrimmyCore.VERSION`,
    `CHANGELOG.md`; lanes regenerated (`python3 scripts/generate-lanes.py`).
 2. CI workflow `Build and Test Trimmy` green on the release commit (9 matrix cells,
-   each runs its lane tests — 37 tests per lane — and uploads one jar).
+   each runs its lane tests — 83 tests per lane — and uploads one jar).
 3. Download all fourteen `trimmy-<mc>-<loader>` artifacts and record SHA256 for each.
 4. Verify metadata in each jar:
 

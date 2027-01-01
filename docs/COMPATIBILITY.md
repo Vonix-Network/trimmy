@@ -1,6 +1,6 @@
 # Compatibility
 
-## Supported matrix (Trimmy 1.4.0)
+## Supported matrix (Trimmy 1.5.0)
 
 | Minecraft | Forge | NeoForge | Fabric | Java | CI lane directory |
 | --- | --- | --- | --- | --- | --- |
@@ -11,7 +11,7 @@
 | 1.20.1 | ✅ 47.4.x | — | ✅ loader 0.19.2 / API 0.92.9+1.20.1 | 17 | `trimmy-1.20.1-fabric-forge` |
 | 1.21.1 | — | ✅ 21.1.215 | ✅ loader 0.16.0 / API 0.116.10+1.21.1 | 21 | `trimmy-1.21.1-fabric-neoforge` |
 | 26.1.2 | — | ✅ 26.1.2.93 (ModDevGradle 2.0.140) | — | 25 | `trimmy-26.1.2-neoforge` |
-| 1.18.2–1.21.x | Paper/Spigot plugin (`trimmy-paper-1.4.0.jar`, Bukkit API 1.18.2 compiled, Java 17) | — | — | 17 | `trimmy-paper` |
+| 1.18.2–1.21.x | Paper/Spigot plugin (`trimmy-paper-1.5.0.jar`, Bukkit API 1.18.2 compiled, Java 17) | — | — | 17 | `trimmy-paper` |
 
 All lanes are **server-side only**; clients do not need Trimmy. Fabric lanes
 require Fabric API on the server; Forge/NeoForge lanes require only the loader.
@@ -43,7 +43,7 @@ Tested/live status:
   java (`>=11`/`>=17`/`>=21`), `fabric-api`. 1.16.5/1.17.1 lanes omit Mixin
   configs (no-op cache eviction).
 - Jar naming: `trimmy-<mc>-<loader>-<version>.jar`; mod id stays `trimmy` on every
-  lane and config path stays `config/trimmy.json`.
+  lane and config path stays `config/trimmy.toml`.
 
 ## Claim mod compatibility
 

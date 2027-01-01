@@ -64,7 +64,7 @@ Run a real `trimmy trim <dimension> ...` (without `dry-run`) first, then
 
 The confirmation window elapsed; run the real trim command again, review the
 warning, and confirm promptly. Increase `confirmTimeoutSeconds` in
-`config/trimmy.json` if needed (max 600) and `/trimmy reload`.
+`config/trimmy.toml` if needed (max 600) and `/trimmy reload`.
 
 ## `World '<id>' is no longer loaded.`
 
@@ -139,12 +139,38 @@ Re-run status + dry-run immediately before the real trim and compare.
 
 ## Config ignored / defaults used
 
-- Check file path is `<server>/config/trimmy.json`.
-- Check JSON syntax; malformed JSON logs a warning and reverts to defaults,
-  rewriting the file.
+- Check file path is `<server>/config/trimmy.toml`.
+- Check TOML syntax; malformed TOML logs a warning and reverts to defaults,
+  rewriting the file. While the config is broken every dimension is refused
+  (fail closed) — fix the file and run `/trimmy reload`.
 - Values are clamped (`inhabitedTimeTicks >= 0`, `confirmTimeoutSeconds 10..600`).
 - Run `/trimmy reload` and read the printed effective values.
 - A command with an explicit threshold token overrides `inhabitedTimeTicks`.
+
+## Dimension was skipped
+
+`/trimmy status` and `/trimmy trim` list skipped dimensions:
+
+```text
+TRIMMY_SKIPPED_DIMENSION world=<dimension> reason=<label> detail=<text>
+```
+
+- `denied_by_config` — the dimension is in `deniedDimensions`. Remove it from the
+  list in `trimmy.toml` and `/trimmy reload` if that was not intended.
+- `personal_dimension` — the dimension looks like a personal or per-player world
+  (compact machines, pocket dimensions, per-player worlds). This is skipped even
+  when it is listed in `allowedDimensions`; that is deliberate, because trimming
+  a personal dimension deletes player data.
+- `unknown_dimension` — Trimmy cannot classify the dimension. Add it to
+  `allowedDimensions`, or set `allowUnknownDimensions = true` (not recommended).
+- `config_error` — the config file could not be parsed, so nothing is safe to
+  trim. Fix the file and run `/trimmy reload`.
+
+## A trim was refused
+
+If the target dimension is denied, the trim stops before any claim data is read,
+any region file is scanned and any confirmation is created. Nothing is deleted.
+Use a different dimension, or remove the dimension from `deniedDimensions`.
 
 ## Server lag/stall during trim
 

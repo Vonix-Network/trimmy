@@ -45,7 +45,9 @@ files.
 Output:
 
 ```text
-TRIMMY_STATUS worlds=3 threshold_ticks=6000
+TRIMMY_STATUS worlds=3 threshold_ticks=6000 trimmable=2 skipped=1
+TRIMMY_SKIPPED_DIMENSION world=compactmachines:player_machine reason=personal_dimension detail=Dimension 'compactmachines:player_machine' looks like a personal or per-player dimension (compact machines, pocket dimensions, per-player worlds); it is skipped.
+TRIMMY_SKIPPED_DIMENSIONS count=1 skipped=personal_dimension
 TRIMMY_CLAIMS world=minecraft:overworld flan=2 opac=2 ftbchunks=1 claimchunk=1 cadmus=0 forceload=0 total=6
 World minecraft:overworld: threshold=6000 ticks, claims flan=2 opac=2 ftbchunks=1 claimchunk=1 cadmus=0 forceload=0, region_dir=/path/to/world/region
 ...
@@ -53,6 +55,8 @@ World minecraft:overworld: threshold=6000 ticks, claims flan=2 opac=2 ftbchunks=
 
 - `threshold_ticks` is the configured default (`inhabitedTimeTicks`) used when a
   trim command omits a filter.
+- `trimmable` counts the loaded dimensions that pass the dimension policy;
+  `skipped` counts the ones listed in the `TRIMMY_SKIPPED_DIMENSION` lines.
 - Per-provider numbers are **claim record/position counts loaded** for that
   dimension (Flan claim objects including subclaims, OPAC positions, FTB Chunks
   chunk entries, ClaimChunk positions). They are not unique chunk counts if a
@@ -241,14 +245,18 @@ already running.
 
 ## `/trimmy reload`
 
-Reloads `config/trimmy.json` from disk (mod lanes) or `plugins/Trimmy/trimmy.json` (Paper plugin) and prints the effective configuration:
+Reloads `config/trimmy.toml` from disk (mod lanes) or `plugins/Trimmy/trimmy.toml` (Paper plugin) and prints the effective configuration:
 
 ```text
-[Trimmy] Configuration reloaded: inhabitedTimeTicks=6000 confirmTimeoutSeconds=60
+[Trimmy] Configuration reloaded: inhabitedTimeTicks=6000 confirmTimeoutSeconds=60 deniedDimensions=0 allowedDimensions=0 allowUnknownDimensions=false
 ```
 
 Invalid/missing values fall back to defaults with a warning in the server log; see
 [CONFIGURATION.md](CONFIGURATION.md).
+
+If the config file cannot be parsed, Trimmy falls back to safe defaults and
+refuses every dimension until the file is fixed (fail closed). The reload line
+then reports the defaults and the server log carries the parse error.
 
 ---
 
@@ -260,8 +268,42 @@ markers are part of the same line and can be parsed by matching `TRIMMY_...`.
 ### `TRIMMY_STATUS`
 
 ```text
-TRIMMY_STATUS worlds=<n> threshold_ticks=<ticks>
+TRIMMY_STATUS worlds=<n> threshold_ticks=<ticks> trimmable=<n> skipped=<n>
 ```
+
+`trimmable` is the number of loaded dimensions that pass the dimension policy;
+`skipped` is the number that were skipped and are listed by
+`TRIMMY_SKIPPED_DIMENSION`.
+
+### `TRIMMY_SKIPPED_DIMENSION`
+
+One line per skipped dimension:
+
+```text
+TRIMMY_SKIPPED_DIMENSION world=<dimension> reason=<label> detail=<text>
+```
+
+`reason` is one of:
+
+| Label | Meaning |
+| --- | --- |
+| `denied_by_config` | The dimension is in `deniedDimensions`. The trim is refused; nothing is deleted. |
+| `personal_dimension` | The dimension looks like a personal or per-player dimension (compact machines, pocket dimensions, per-player worlds). Skipped even when listed in `allowedDimensions`. |
+| `unknown_dimension` | Trimmy cannot classify the dimension. Skipped (fail closed) unless it is in `allowedDimensions` or `allowUnknownDimensions` is enabled. |
+| `config_error` | The Trimmy config could not be parsed, so nothing is safe to trim. Fix the config and run `/trimmy reload`. |
+
+`detail` is a plain-language sentence, e.g. `Dimension 'minecraft:the_end' is
+listed in deniedDimensions and is never trimmed.`
+
+### `TRIMMY_SKIPPED_DIMENSIONS`
+
+The summary line emitted after the per-dimension skips:
+
+```text
+TRIMMY_SKIPPED_DIMENSIONS count=<n> skipped=<summary>
+```
+
+`summary` is a comma-separated list of the reason labels that occurred.
 
 ### `TRIMMY_CLAIMS`
 

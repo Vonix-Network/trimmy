@@ -1,17 +1,26 @@
 # Roadmap
 
-Trimmy 1.4.0 ships ten CI-tested lanes: all nine VSU-style mod cells plus a
+Trimmy 1.5.0 ships ten CI-tested lanes: all nine VSU-style mod cells plus a
 Paper/Spigot plugin lane sharing the same pure core.
 
 ## Loader / version matrix
 
 | Platform | Versions | Status |
 | --- | --- | --- |
-| Forge | 1.16.5, 1.17.1, 1.18.2, 1.19.2, 1.20.1 | **Shipped 1.3.0**; 1.18.2 smoke-tested live |
-| Fabric | 1.16.5, 1.17.1, 1.18.2, 1.19.2, 1.20.1, 1.21.1 | **Shipped 1.3.0**; CI + unit tests |
-| NeoForge | 1.21.1, 26.1.2 | **Shipped 1.3.0**; CI + unit tests |
-| Paper / Spigot plugin | 1.18.2–1.21.x (Bukkit API 1.18.2) | **Shipped 1.3.0**; CI + unit tests, dry-run verify before real trim |
+| Forge | 1.16.5, 1.17.1, 1.18.2, 1.19.2, 1.20.1 | **Shipped 1.5.0**; 1.18.2 smoke-tested live |
+| Fabric | 1.16.5, 1.17.1, 1.18.2, 1.19.2, 1.20.1, 1.21.1 | **Shipped 1.5.0**; CI + unit tests |
+| NeoForge | 1.21.1, 26.1.2 | **Shipped 1.5.0**; CI + unit tests |
+| Paper / Spigot plugin | 1.18.2–1.21.x (Bukkit API 1.18.2) | **Shipped 1.5.0**; CI + unit tests, dry-run verify before real trim |
 | Quilt | Same as Fabric lanes | **Supported** via Fabric jar + Quilted Fabric API |
+
+## Completed in 1.5.0
+
+- Dimension exclusion: a configured `deniedDimensions` denylist, automatic skipping
+  of personal/per-player dimensions (compact machines, pocket dimensions,
+  per-player worlds), fail-closed handling of unrecognised dimensions, and
+  skipped-dimension reporting in `/trimmy status` and `/trimmy trim`.
+- TOML configuration (`trimmy.toml`), with the legacy `trimmy.json` migrated once.
+- 83 unit tests per lane; claim protection stays fail-closed in every mode.
 
 ## Completed in 1.4.0
 
@@ -25,7 +34,7 @@ Paper/Spigot plugin lane sharing the same pure core.
 
 - 1.16.5/1.17.1 Fabric + Forge lanes with pre-1.18 `Level.InhabitedTime` NBT
   support and a Java 11 target for 1.16.5 (no-op cache eviction; restart required).
-- Paper/Spigot plugin lane sharing the shared core (`trimmy-paper-1.4.0.jar`).
+- Paper/Spigot plugin lane sharing the shared core (`trimmy-paper-1.5.0.jar`).
 - Cadmus claim reader (1.x + 2.x layouts).
 - Force-loaded chunk protection (`data/chunks.dat`).
 - GriefPrevention flat-file claim reader and optional `claims.json` generic claims

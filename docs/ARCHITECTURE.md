@@ -13,12 +13,13 @@ trimmy/
 ├── shared/
 │   ├── main/java/network/vonix/trimmy/    canonical loader-neutral core
 │   │   ├── TrimmyCore.java                runtime state (config + RegionCacheHandler)
-│   │   ├── TrimmyConfig.java              config/trimmy.json (original JSON parser)
-│   │   ├── data/                          Json, NbtReader, NbtValue
+│   │   ├── TrimmyConfig.java              config/trimmy.toml (TOML parser)
+│   │   ├── data/                          Json, Toml, NbtReader, NbtValue
 │   │   ├── region/                        RegionFileReader, RegionHeader
+│   │   ├── dimension/                     DimensionPolicy, DimensionSelection
 │   │   ├── trim/                          TrimJob, shapes, filters, claim readers
 │   │   └── platform/RegionCacheHandler.java
-│   └── test/java/network/vonix/trimmy/trim/  shared 37-test suite
+│   └── test/java/network/vonix/trimmy/    shared 83-test suite
 ├── scripts/
 │   ├── generate-lanes.py                  generates every mod lane from shared/ + templates
 │   ├── generate-paper.py                  generates the Paper/Spigot lane from shared/
@@ -62,8 +63,11 @@ metadata (`environment: server` / `displayTest = "IGNORE_SERVER_VERSION"`).
 | Package/file | Role |
 | --- | --- |
 | `TrimmyCore` | `MOD_ID`, `VERSION`, config lifecycle, installed `RegionCacheHandler` |
-| `TrimmyConfig` | `config/trimmy.json` load/save/validate using original `data.Json` |
-| `data/Json` | Dependency-free JSON parser/escaper (config + Flan claims) |
+| `TrimmyConfig` | `config/trimmy.toml` load/save/validate using `data.Toml` (legacy `trimmy.json` migrated once) |
+| `data/Json` | Dependency-free JSON parser/escaper (Flan claims) |
+| `data/Toml` | Dependency-free TOML parser/escaper (Trimmy configuration) |
+| `dimension/DimensionPolicy` | Decides whether a dimension may be trimmed; fails closed |
+| `dimension/DimensionSelection` | Collects allowed and skipped dimensions with their reasons |
 | `data/NbtReader`/`NbtValue` | Original NBT reader: streaming root-long + full tree |
 | `region/RegionFileReader`/`RegionHeader` | Original region header/chunk reader/validator |
 | `trim/TrimJob` | Region-level trim and dry-run engine |
@@ -76,7 +80,7 @@ metadata (`environment: server` / `displayTest = "IGNORE_SERVER_VERSION"`).
 ```mermaid
 flowchart TD
     Console["Server console / op<br/>/trimmy ..."] --> Cmd["TrimmyCommand<br/>parse + confirmation"]
-    Cmd --> Config["TrimmyConfig<br/>config/trimmy.json"]
+    Cmd --> Config["TrimmyConfig<br/>config/trimmy.toml"]
     Cmd --> Worker["trimmy-worker<br/>single daemon thread"]
     Worker --> Target["WorldTarget<br/>dimension/world paths"]
     Worker --> Claims["ClaimIndex.load(...)"]

@@ -74,6 +74,11 @@ trimmy confirm
   before trimming.
 - Malformed claim files show `TRIMMY_CLAIMS_ERROR`; real trims/dry-runs will abort
   fail-closed until fixed.
+- Lists every dimension that was **skipped** by the dimension policy and why
+  (`TRIMMY_SKIPPED_DIMENSION` with reason `denied_by_config`,
+  `personal_dimension`, `unknown_dimension` or `config_error`). Read these lines
+  before approving a trim: a dimension missing from the trimmable set is one
+  Trimmy will not touch.
 
 ### Why dry-run
 
@@ -91,6 +96,10 @@ trimmy confirm
 | --- | --- |
 | Claimed chunks | Skipped before inhabited check across Flan, OPAC, FTB Chunks, ClaimChunk; claimed positions block whole-region deletion |
 | Malformed claims | Fail-closed: trim/dry-run aborts before deleting anything |
+| Denied dimensions | Refused before any claim data is read, any region file is scanned or any confirmation is created. Nothing is deleted |
+| Personal dimensions | Compact machines, pocket dimensions and per-player worlds are skipped automatically, even when they are not in `deniedDimensions` and even when they are listed in `allowedDimensions` |
+| Unknown dimensions | Skipped (fail closed) unless the dimension is in `allowedDimensions` or `allowUnknownDimensions` is enabled |
+| Broken config | A config file that cannot be parsed falls back to defaults and refuses every dimension until the file is fixed |
 | Unreadable region | Skipped fail-safe (`skipped_regions`), file untouched; scanning of a region aborts before any write to that region |
 | Qualifying check | Only chunks matching shape/side, unclaimed, and matching `InhabitedTime` filter are deleted. In unclaimed mode without an explicit bound there is no `InhabitedTime` filter at all, so every unclaimed chunk in the selection qualifies |
 | Unclaimed mode | Opt-in `unclaimed` token. A real unclaimed trim without an inhabited bound prints a warning that long-inhabited unclaimed builds are included, before the confirm prompt |
@@ -192,6 +201,8 @@ Keep backups until the trimmed world has been verified and played on.
 - [ ] `save-off` acknowledged (`Automatic saving is now disabled`).
 - [ ] `trimmy status` shows expected dimension count, threshold, and claim counts > 0
       where claims exist.
+- [ ] `trimmy status` skipped-dimension list reviewed; every skipped dimension is
+      intended to be skipped.
 - [ ] `trimmy trim all ... dry-run` reviewed and approved; `skipped_regions=0` or
       explained.
 - [ ] One dimension trimmed at a time with `trimmy confirm`.

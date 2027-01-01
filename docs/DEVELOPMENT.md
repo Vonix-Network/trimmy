@@ -21,7 +21,7 @@ Tests use JUnit 4.13.2 (`junit:junit`). License: MIT.
 ## Canonical source and lane generator
 
 - **`shared/`** is the canonical source of truth for the loader-neutral core and
-  the 37-test suite.
+  the 83-test suite.
 - **`scripts/generate-lanes.py`** regenerates all five lane directories from
   `shared/` plus templates in `scripts/templates/` and build/metadata templates:
   - common sources + tests copied into each lane
@@ -214,7 +214,7 @@ Implement in `shared/main/java/network/vonix/trimmy/trim/`, add tests under
 5. Optionally run the live Forge 1.18.2 smoke test with the exact lane jar.
 6. Tag `v<version>` at the release commit and push the tag. The tag-triggered
    `Release Trimmy` workflow builds all fourteen lanes from the tag, selects one jar per
-   lane (including `trimmy-paper-1.4.0.jar`), publishes the GitHub release with ten
+   lane (including `trimmy-paper-1.5.0.jar`), publishes the GitHub release with ten
    assets + `SHA256SUMS`.
 7. Read back the release remotely: confirm fourteen assets, compare each asset SHA256
    with the CI artifact and with `SHA256SUMS`; confirm tag commit == release target.
@@ -242,7 +242,7 @@ Short imperative summary lines, e.g.:
 Add FTB Chunks claim provider
 Fix dry-run progress percentage for empty worlds
 Add VSU-style fourteen-lane matrix
-Release Trimmy 1.4.0
+Release Trimmy 1.5.0
 ```
 
 Keep commits scoped; include tests with behavior changes; update docs alongside

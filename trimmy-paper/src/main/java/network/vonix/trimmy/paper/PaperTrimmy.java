@@ -1,6 +1,8 @@
 package network.vonix.trimmy.paper;
 
 import network.vonix.trimmy.TrimmyConfig;
+import network.vonix.trimmy.dimension.DimensionPolicy;
+import network.vonix.trimmy.dimension.DimensionSelection;
 import network.vonix.trimmy.trim.*;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
@@ -40,9 +42,25 @@ public final class PaperTrimmy {
         worker.shutdownNow();
     }
 
+    /**
+     * The canonical id used for the dimension policy. Paper worlds carry a namespaced
+     * key ({@code minecraft:overworld}) on modern servers; older servers only expose the
+     * bare folder name, which still classifies correctly.
+     */
+    private static String dimensionId(final World world) {
+        try {
+            final String key = world.getKey().toString();
+            if (key != null && !key.isEmpty()) {
+                return key;
+            }
+        } catch (final Throwable ignored) {
+        }
+        return world.getName();
+    }
+
     public void execute(final CommandSender sender, final String[] args) {
         if (args.length == 0) {
-            send(sender, "Trimmy 1.4.0 — /trimmy status | trim <world|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload");
+            send(sender, "Trimmy 1.5.0 — /trimmy status | trim <world|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload");
             return;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -52,7 +70,14 @@ public final class PaperTrimmy {
             case "reload":
                 config.reload();
                 send(sender, "Configuration reloaded: inhabitedTimeTicks=" + config.getInhabitedTimeTicks()
-                        + " confirmTimeoutSeconds=" + config.getConfirmTimeoutSeconds());
+                        + " confirmTimeoutSeconds=" + config.getConfirmTimeoutSeconds()
+                        + " deniedDimensions=" + config.getDeniedDimensions().size()
+                        + " allowedDimensions=" + config.getAllowedDimensions().size()
+                        + " allowUnknownDimensions=" + config.isAllowUnknownDimensions());
+                if (config.isConfigBroken()) {
+                    send(sender, "WARNING: the configuration could not be parsed ("
+                            + config.getConfigError() + "). Every dimension is refused until the file is fixed.");
+                }
                 return;
             case "cancel":
                 pending = null;
@@ -76,10 +101,25 @@ public final class PaperTrimmy {
         }
         final List<World> worlds = new ArrayList<>(Bukkit.getWorlds());
         final int threshold = config.getInhabitedTimeTicks();
+        final DimensionPolicy policy = config.toDimensionPolicy();
+        final DimensionSelection selection = new DimensionSelection();
+        for (final World world : worlds) {
+            selection.accept(policy, dimensionId(world));
+        }
         worker.submit(() -> {
             try {
-                sendSync(sender, "TRIMMY_STATUS worlds=" + worlds.size() + " threshold_ticks=" + threshold);
+                sendSync(sender, "TRIMMY_STATUS worlds=" + worlds.size() + " threshold_ticks=" + threshold
+                        + " trimmable=" + selection.getAllowed().size()
+                        + " skipped=" + selection.getSkipped().size());
                 for (final World world : worlds) {
+                    final String id = dimensionId(world);
+                    final DimensionPolicy.Decision decision = policy.decide(id);
+                    if (!decision.isAllowed()) {
+                        sendSync(sender, "TRIMMY_SKIPPED_DIMENSION world=" + id
+                                + " reason=" + decision.label()
+                                + " detail=" + policy.describe(decision, id));
+                        continue;
+                    }
                     try {
                         final ClaimIndex claims = loadClaims(world);
                         sendSync(sender, "TRIMMY_CLAIMS world=" + world.getName() + " " + claims.providerSummary()
@@ -89,6 +129,9 @@ public final class PaperTrimmy {
                     } catch (final IOException e) {
                         sendSync(sender, "TRIMMY_CLAIMS_ERROR world=" + world.getName() + " error=" + e.getMessage());
                     }
+                }
+                for (final DimensionSelection.Skipped skipped : selection.getSkipped()) {
+                    sendSync(sender, "Skipped dimension " + skipped.getDimensionId() + ": " + skipped.getReason());
                 }
             } finally {
                 running.set(false);
@@ -104,9 +147,9 @@ public final class PaperTrimmy {
         final String[] parts = new String[fullArgs.length - 1];
         System.arraycopy(fullArgs, 1, parts, 0, parts.length);
         final boolean allWorlds = "all".equalsIgnoreCase(parts[0]);
-        final List<World> worlds = new ArrayList<>();
+        final List<World> candidates = new ArrayList<>();
         if (allWorlds) {
-            worlds.addAll(Bukkit.getWorlds());
+            candidates.addAll(Bukkit.getWorlds());
         } else {
             final World world = findWorld(parts[0]);
             if (world == null) {
@@ -118,7 +161,7 @@ public final class PaperTrimmy {
                 send(sender, "Unknown world '" + parts[0] + "'. Available: " + names + ", all");
                 return;
             }
-            worlds.add(world);
+            candidates.add(world);
         }
         final String shapeName = parts[1].toLowerCase(Locale.ROOT);
         if (!"square".equals(shapeName) && !"circle".equals(shapeName)) {
@@ -153,12 +196,43 @@ public final class PaperTrimmy {
             send(sender, "'all' is only allowed with dry-run. Run real trims one world at a time.");
             return;
         }
+        final DimensionPolicy policy = config.toDimensionPolicy();
+        final DimensionSelection selection = new DimensionSelection();
+        final List<World> worlds = new ArrayList<>();
+        for (final World candidate : candidates) {
+            if (selection.accept(policy, dimensionId(candidate))) {
+                worlds.add(candidate);
+            }
+        }
+        for (final DimensionSelection.Skipped skipped : selection.getSkipped()) {
+            send(sender, skipped.getReason());
+        }
+        if (!selection.getSkipped().isEmpty()) {
+            send(sender, "TRIMMY_SKIPPED_DIMENSIONS count=" + selection.getSkipped().size()
+                    + " skipped=" + selection.summary());
+        }
+        for (final DimensionSelection.Skipped skipped : selection.getSkipped()) {
+            send(sender, "TRIMMY_SKIPPED_DIMENSION world=" + skipped.getDimensionId()
+                    + " reason=" + skipped.getLabel());
+        }
+        if (worlds.isEmpty()) {
+            send(sender, "No dimension may be trimmed. " + (selection.getSkipped().isEmpty()
+                    ? "No dimensions were selected."
+                    : "All " + selection.getSkipped().size() + " selected dimension(s) were skipped."));
+            send(sender, "Nothing was deleted.");
+            return;
+        }
+        if (allWorlds && worlds.size() != candidates.size()) {
+            send(sender, "Continuing with " + worlds.size() + " of " + candidates.size()
+                    + " dimensions; the rest were skipped.");
+        }
         if (options.isDryRun()) {
             if (!running.compareAndSet(false, true)) {
                 send(sender, "A trim is already running; try again when it finishes.");
                 return;
             }
-            worker.submit(() -> runTrim(sender, worlds, shapeName, centerX, centerZ, radiusX, radiusZ, options, true));
+            worker.submit(() -> runTrim(sender, worlds, shapeName, centerX, centerZ, radiusX, radiusZ, options, true,
+                    selection));
             return;
         }
         if (running.get()) {
@@ -169,8 +243,8 @@ public final class PaperTrimmy {
                 options, System.currentTimeMillis() + config.getConfirmTimeoutSeconds() * 1000L);
         final int timeout = config.getConfirmTimeoutSeconds();
         send(sender, "Warning: Chunks in " + worlds.get(0).getName() + " " + shapeName + " centered at "
-                + format(centerX) + ", " + format(centerZ) + " with radius " + format(radiusX) + " "
-                + format(radiusZ) + " will be permanently deleted if they match the filter. Type '/trimmy confirm' within "
+                + format(centerX) + ", " + format(centerZ) + " with radius " + format(radiusX) + " " + format(radiusZ)
+                + " will be permanently deleted if they match the filter. Type '/trimmy confirm' within "
                 + timeout + " seconds.");
         send(sender, filterDescription(options.inhabitedFilter()));
         if (options.isUnboundedUnclaimed()) {
@@ -205,14 +279,23 @@ public final class PaperTrimmy {
             send(sender, "World '" + request.worldName + "' is no longer loaded.");
             return;
         }
+        final DimensionPolicy policy = config.toDimensionPolicy();
+        final DimensionPolicy.Decision decision = policy.decide(dimensionId(world));
+        if (!decision.isAllowed()) {
+            running.set(false);
+            send(sender, policy.describe(decision, dimensionId(world)));
+            send(sender, "TRIMMY_SKIPPED_DIMENSION world=" + dimensionId(world) + " reason=" + decision.label());
+            send(sender, "Nothing was deleted.");
+            return;
+        }
         send(sender, "Confirmed. Starting trim of " + request.worldName + "...");
         worker.submit(() -> runTrim(sender, List.of(world), request.shapeName, request.centerX, request.centerZ,
-                request.radiusX, request.radiusZ, request.options, false));
+                request.radiusX, request.radiusZ, request.options, false, new DimensionSelection()));
     }
 
     private void runTrim(final CommandSender sender, final List<World> worlds, final String shapeName,
                          final double centerX, final double centerZ, final double radiusX, final double radiusZ,
-                         final TrimOptions options, final boolean dryRun) {
+                         final TrimOptions options, final boolean dryRun, final DimensionSelection selection) {
         final long startAll = System.currentTimeMillis();
         long totalChunks = 0L;
         long totalEstimated = 0L;
@@ -224,6 +307,10 @@ public final class PaperTrimmy {
         int scannedWorlds = 0;
         try {
             final TrimShape shape = TrimShapes.of(shapeName, centerX, centerZ, radiusX, radiusZ);
+            for (final DimensionSelection.Skipped skipped : selection.getSkipped()) {
+                sendSync(sender, "TRIMMY_SKIPPED_DIMENSION world=" + skipped.getDimensionId()
+                        + " reason=" + skipped.getLabel());
+            }
             for (final World world : worlds) {
                 sendSync(sender, dryRun
                         ? "Dry run for " + world.getName() + " (" + shapeName + " " + format(centerX) + ", " + format(centerZ)

@@ -9,7 +9,7 @@ claimed chunk safe. No world download, no client mod, no external services.
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5%20%E2%80%93%2026.1.2-62B47A.png)
 
-> **Current release:** 1.4.0 — all fourteen lanes built by CI: **1.16.5/1.17.1/
+> **Current release:** 1.5.0 — all fourteen lanes built by CI: **1.16.5/1.17.1/
 > 1.18.2/1.19.2/1.20.1 Fabric + Forge**, 1.21.1 Fabric + NeoForge, 26.1.2
 > NeoForge, and the **Paper/Spigot plugin** (1.18.2–1.21.x).
 
@@ -19,17 +19,17 @@ claimed chunk safe. No world download, no client mod, no external services.
 
 | Minecraft | Forge | NeoForge | Fabric | Java | Jar pattern |
 | --- | --- | --- | --- | --- | --- |
-| 1.16.5 | ✅ 36.2.x | — | ✅ loader 0.15.11 / API 0.42.0+1.16 | 11+ | `trimmy-1.16.5-<loader>-1.4.0.jar` |
-| 1.17.1 | ✅ 37.1.x | — | ✅ loader 0.19.2 / API 0.46.1+1.17 | 17 | `trimmy-1.17.1-<loader>-1.4.0.jar` |
-| 1.18.2 | ✅ | — | ✅ | 17 | `trimmy-1.18.2-<loader>-1.4.0.jar` |
-| 1.19.2 | ✅ | — | ✅ | 17 | `trimmy-1.19.2-<loader>-1.4.0.jar` |
-| 1.20.1 | ✅ | — | ✅ | 17 | `trimmy-1.20.1-<loader>-1.4.0.jar` |
-| 1.21.1 | — | ✅ | ✅ | 21 | `trimmy-1.21.1-<loader>-1.4.0.jar` |
-| 26.1.2 | — | ✅ | — | 25 | `trimmy-26.1.2-neoforge-1.4.0.jar` |
+| 1.16.5 | ✅ 36.2.x | — | ✅ loader 0.15.11 / API 0.42.0+1.16 | 11+ | `trimmy-1.16.5-<loader>-1.5.0.jar` |
+| 1.17.1 | ✅ 37.1.x | — | ✅ loader 0.19.2 / API 0.46.1+1.17 | 17 | `trimmy-1.17.1-<loader>-1.5.0.jar` |
+| 1.18.2 | ✅ | — | ✅ | 17 | `trimmy-1.18.2-<loader>-1.5.0.jar` |
+| 1.19.2 | ✅ | — | ✅ | 17 | `trimmy-1.19.2-<loader>-1.5.0.jar` |
+| 1.20.1 | ✅ | — | ✅ | 17 | `trimmy-1.20.1-<loader>-1.5.0.jar` |
+| 1.21.1 | — | ✅ | ✅ | 21 | `trimmy-1.21.1-<loader>-1.5.0.jar` |
+| 26.1.2 | — | ✅ | — | 25 | `trimmy-26.1.2-neoforge-1.5.0.jar` |
 
-**Paper / Spigot plugin:** `trimmy-paper-1.4.0.jar` — one Bukkit plugin jar for
+**Paper / Spigot plugin:** `trimmy-paper-1.5.0.jar` — one Bukkit plugin jar for
 Paper/Spigot servers on Minecraft 1.18.2–1.21.x (compiled against Bukkit 1.18.2 API,
-Java 17). Install in `plugins/`, configure `plugins/Trimmy/trimmy.json`, and use
+Java 17). Install in `plugins/`, configure `plugins/Trimmy/trimmy.toml`, and use
 Bukkit world names (`world`, `world_nether`, `world_the_end`, `all`) or dimension
 aliases (`minecraft:overworld`, `minecraft:the_nether`, `minecraft:the_end`).
 
@@ -87,12 +87,12 @@ server itself**:
 
 1. Pick the jar matching your server's Minecraft version and loader from
    [GitHub Releases](https://github.com/Vonix-Network/trimmy/releases/latest)
-   (e.g. `trimmy-1.18.2-forge-1.4.0.jar` for Claws of Berk or
-   `trimmy-1.21.1-neoforge-1.4.0.jar` for the Vonix NeoForge 1.21.1 servers).
+   (e.g. `trimmy-1.18.2-forge-1.5.0.jar` for Claws of Berk or
+   `trimmy-1.21.1-neoforge-1.5.0.jar` for the Vonix NeoForge 1.21.1 servers).
 2. Drop it into the server's `mods/` folder (Fabric servers also need Fabric API).
-   For Paper/Spigot, place `trimmy-paper-1.4.0.jar` in `plugins/` instead.
-3. Restart the server. Trimmy creates `config/trimmy.json` (mods) or
-   `plugins/Trimmy/trimmy.json` (Paper) with safe defaults.
+   For Paper/Spigot, place `trimmy-paper-1.5.0.jar` in `plugins/` instead.
+3. Restart the server. Trimmy creates `config/trimmy.toml` (mods) or
+   `plugins/Trimmy/trimmy.toml` (Paper) with safe defaults.
 4. From the server console (no leading slash), flush and scan:
 
 ```text
@@ -154,7 +154,7 @@ before a real trim. Details and schemas:
 | `/trimmy trim <dimension\|all> <shape> <cx> <cz> <rx> <rz> [outside\|inside] [unclaimed] [ticks\|inhabited=N] [dry-run]` | Scan or trim chunks |
 | `/trimmy confirm` | Execute the pending real trim (within timeout) |
 | `/trimmy cancel` | Clear the pending trim |
-| `/trimmy reload` | Reload `config/trimmy.json` |
+| `/trimmy reload` | Reload `config/trimmy.toml` |
 
 All commands require operator permission (level 4; NeoForge 26.1.2 uses the new
 permission-set API equivalent; Paper/Spigot uses permission `trimmy.admin`, default
@@ -166,18 +166,38 @@ syntax, argument rules and examples: [docs/COMMANDS.md](docs/COMMANDS.md).
 
 ## Configuration
 
-`config/trimmy.json` for mod lanes; `plugins/Trimmy/trimmy.json` for the Paper/Spigot
+`config/trimmy.toml` for mod lanes; `plugins/Trimmy/trimmy.toml` for the Paper/Spigot
 plugin:
 
-```json
-{
-  "inhabitedTimeTicks": 6000,
-  "confirmTimeoutSeconds": 60
-}
+```toml
+# Default inclusive maximum InhabitedTime in ticks (20 ticks = 1 second).
+inhabitedTimeTicks = 6000
+
+# How long a trim confirmation stays valid, in seconds (clamped to 10..600).
+confirmTimeoutSeconds = 60
+
+# Dimensions that are never trimmed.
+deniedDimensions = []
+
+# Dimensions explicitly allowed to be trimmed.
+allowedDimensions = []
+
+# Keep false so unknown dimensions are skipped (fail closed).
+allowUnknownDimensions = false
 ```
 
 - `inhabitedTimeTicks` — default inclusive maximum inhabited time (ticks, `0..`).
 - `confirmTimeoutSeconds` — how long `/trimmy confirm` stays valid (`10..600`).
+- `deniedDimensions` — dimension ids that are never trimmed. A trim targeting one
+  is refused and nothing is deleted.
+- `allowedDimensions` — dimension ids explicitly permitted to be trimmed.
+- `allowUnknownDimensions` — when `false` (default), dimensions Trimmy cannot
+  classify are skipped.
+
+**Dimension exclusion is on by default.** Compact machines, pocket dimensions and
+per-player worlds are skipped automatically even when they are not in
+`deniedDimensions`; a dimension Trimmy cannot recognise is skipped too (fail
+closed). `/trimmy status` lists every skipped dimension and the reason.
 
 Reload with `/trimmy reload` (or restart). Details:
 [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
@@ -191,11 +211,11 @@ Full documentation lives in [`docs/`](docs/INDEX.md):
 | [Installation](docs/INSTALLATION.md) | Choosing the lane jar, requirements, install/update/uninstall, verification |
 | [Commands](docs/COMMANDS.md) | Complete command reference, argument grammar, shapes, thresholds, output markers |
 | [Claim Protection](docs/CLAIM-PROTECTION.md) | Provider list, exact on-disk paths/schemas, fail-closed rules, adding providers |
-| [Configuration](docs/CONFIGURATION.md) | `trimmy.json` fields, defaults, validation, reload semantics |
+| [Configuration](docs/CONFIGURATION.md) | `trimmy.toml` fields, dimension exclusion, defaults, validation, reload semantics |
 | [Safety & Operations](docs/SAFETY.md) | Backup/dry-run/confirm workflow, `save-off`, spawn area caveat, rollback, limits |
 | [Architecture](docs/ARCHITECTURE.md) | Multi-lane layout, loader glue, execution flow, threading, region engine, counters |
 | [Compatibility](docs/COMPATIBILITY.md) | Full 14-lane matrix, tested stack, claim mod versions, world format |
-| [Testing](docs/TESTING.md) | Test strategy, 37-test inventory, 14-lane CI matrix, live server protocol |
+| [Testing](docs/TESTING.md) | Test strategy, 83-test inventory, 14-lane CI matrix, live server protocol |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common errors, skipped regions, claim aborts, spawn regen, diagnostics |
 | [Development](docs/DEVELOPMENT.md) | Lane generator, toolchains, clean-room policy, adding loaders/versions, release checklist |
 | [Roadmap](docs/ROADMAP.md) | Completed lane matrix and future claim-provider/feature work |

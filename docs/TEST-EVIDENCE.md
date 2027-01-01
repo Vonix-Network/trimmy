@@ -1,12 +1,15 @@
-# Test evidence — Trimmy 1.4.0 (14-lane matrix)
+# Test evidence — Trimmy 1.5.0 (14-lane matrix)
+
+> Historical records for earlier releases are kept below in the "Earlier releases"
+> sections; the current release is 1.5.0.
 
 ## Automated tests (GitHub Actions)
 
 Workflows: `.github/workflows/build.yml` (14-lane matrix on every push/PR) and
 `.github/workflows/release.yml` (tag-triggered 14-asset release).
 
-All **fourteen lanes** build and pass **37 unit tests** each (the shared suite under
-`shared/test/java/network/vonix/trimmy/trim/`, JUnit 4.13.2):
+All **fourteen lanes** build and pass **83 unit tests** each (the shared suite under
+`shared/test/java/network/vonix/trimmy/`, JUnit 4.13.2):
 
 | MC | Loader | JDK | Lane directory | Result |
 | --- | --- | --- | --- | --- |
@@ -23,16 +26,37 @@ All **fourteen lanes** build and pass **37 unit tests** each (the shared suite u
 | 1.21.1 | Fabric | 21 | `trimmy-1.21.1-fabric-neoforge` | PASS |
 | 1.21.1 | NeoForge | 21 | `trimmy-1.21.1-fabric-neoforge` | PASS |
 | 26.1.2 | NeoForge | 25 | `trimmy-26.1.2-neoforge` | PASS |
-| Paper/Spigot | Plugin | 17 | `trimmy-paper` | PASS (`trimmy-paper-1.4.0.jar`) |
+| Paper/Spigot | Plugin | 17 | `trimmy-paper` | PASS (`trimmy-paper-1.5.0.jar`) |
 
-Each lane uploads its release jar (`trimmy-<mc>-<loader>-1.4.0.jar`; paper lane
-`trimmy-paper-1.4.0.jar`); verified metadata: Forge/NeoForge `license="MIT"`, `version="1.4.0"`,
+Each lane uploads its release jar (`trimmy-<mc>-<loader>-1.5.0.jar`; paper lane
+`trimmy-paper-1.5.0.jar`); verified metadata: Forge/NeoForge `license="MIT"`, `version="1.5.0"`,
 `displayTest="IGNORE_SERVER_VERSION"`; Fabric `"id":"trimmy"`,
-`"version":"1.4.0"`, `"license":"MIT"`, `"environment":"server"`. No nested `.jar`
+`"version":"1.5.0"`, `"license":"MIT"`, `"environment":"server"`. No nested `.jar`
 entries in any lane.
 
-### Unit test inventory (50 tests per lane)
+### Unit test inventory (83 tests per lane)
 
+50 pre-existing tests (unchanged from 1.4.0) plus 33 new ones:
+
+- `DimensionPolicyTest` (new): the three vanilla dimensions are trimmable; a
+  denied dimension is refused; the denylist matches with or without a namespace
+  and ignores dashes/underscores; **an explicit allow entry cannot override
+  personal-dimension detection**; an allowed dimension overrides the unknown
+  classification; unknown dimensions are skipped unless explicitly allowed; the
+  denylist wins over the allowlist; `allowUnknownDimensions` promotes unknown
+  dimensions to trimmable.
+- `DimensionGateProofTest` (new, zero-deletion proof): a dimension in
+  `deniedDimensions` creates **no trim job**, the selection is empty, the skip is
+  reported with reason `denied_by_config`, and the region file is **byte-identical
+  before and after** with both chunks still present; a personal dimension behaves
+  the same way with reason `personal_dimension`; the region fixture is verified to
+  contain two real chunks before the gate runs, so the unchanged file is not
+  merely an empty file.
+- `TrimmyConfigTest` (new): `trimmy.toml` is created with defaults when absent;
+  `deniedDimensions` and `allowedDimensions` are read from the TOML file; comments
+  and blank lines are ignored; out-of-range values are clamped; the saved config
+  round-trips through TOML; an unparseable config falls back to defaults, reports
+  the error and refuses every dimension.
 - `TrimOptionsTest` (11): default threshold 6000, `outside 6000 dry-run`,
   `inhabited=6000`, `inhabited=min..max`, `s/m/h/d` suffixes, invalid tokens,
   **unclaimed mode is opt-in and leaves the default unchanged**, **unclaimed without a
@@ -72,7 +96,25 @@ entries in any lane.
 - `GriefPreventionClaimsTest` (2): `ClaimData/*.yml` boundaries, quoted keys,
   negative coords, world filtering, missing dir empty, malformed fails closed.
 
-## Unclaimed mode dry-run proof (1.4.0)
+## Dimension exclusion proof (1.5.0)
+
+The zero-deletion guarantee is asserted by `DimensionGateProofTest` in every lane.
+For each of a **denied** dimension (`minecraft:overworld` in `deniedDimensions`)
+and a **personal** dimension (`compactmachines:player_machine`):
+
+- the dimension policy returns `DENIED_BY_CONFIG` / `PERSONAL_DIMENSION`;
+- the gate creates **0 trim jobs** — no claim data is read, no region file is
+  scanned, no confirmation is created;
+- the region file is **byte-identical** before and after, and still contains both
+  chunks the fixture wrote.
+
+The fixture is verified to hold two real chunks *before* the gate runs
+(`regionReaderConfirmsChunksExistBeforeTheGateRuns`), so "unchanged" cannot be
+satisfied by an empty or malformed file.
+
+## Earlier releases
+
+### Unclaimed mode dry-run proof (1.4.0)
 
 Run against the **published** `trimmy-1.18.2-forge-1.4.0.jar` from the v1.4.0 GitHub
 release (classes extracted from the jar, not the working tree), on a synthetic world

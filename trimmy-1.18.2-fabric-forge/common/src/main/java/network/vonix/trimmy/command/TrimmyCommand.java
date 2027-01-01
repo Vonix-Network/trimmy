@@ -4,6 +4,9 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import network.vonix.trimmy.TrimmyCore;
+import network.vonix.trimmy.TrimmyConfig;
+import network.vonix.trimmy.dimension.DimensionPolicy;
+import network.vonix.trimmy.dimension.DimensionSelection;
 import network.vonix.trimmy.platform.WorldTarget;
 import network.vonix.trimmy.trim.ClaimIndex;
 import network.vonix.trimmy.trim.InhabitedTimeFilter;
@@ -71,9 +74,17 @@ public final class TrimmyCommand {
 
     private static int reload(final CommandContext<CommandSourceStack> context) {
         TrimmyCore.getConfig().reload();
+        final TrimmyConfig config = TrimmyCore.getConfig();
         send(context.getSource(), "Configuration reloaded: inhabitedTimeTicks="
-                + TrimmyCore.getConfig().getInhabitedTimeTicks()
-                + " confirmTimeoutSeconds=" + TrimmyCore.getConfig().getConfirmTimeoutSeconds());
+                + config.getInhabitedTimeTicks()
+                + " confirmTimeoutSeconds=" + config.getConfirmTimeoutSeconds()
+                + " deniedDimensions=" + config.getDeniedDimensions().size()
+                + " allowedDimensions=" + config.getAllowedDimensions().size()
+                + " allowUnknownDimensions=" + config.isAllowUnknownDimensions());
+        if (config.isConfigBroken()) {
+            send(context.getSource(), "WARNING: the configuration could not be parsed (" 
+                    + config.getConfigError() + "). Every dimension is refused until the file is fixed.");
+        }
         return 1;
     }
 
@@ -91,14 +102,27 @@ public final class TrimmyCommand {
         }
         final MinecraftServer server = source.getServer();
         final List<WorldTarget> targets = new ArrayList<>();
+        final DimensionPolicy policy = TrimmyCore.getConfig().toDimensionPolicy();
+        final DimensionSelection selection = new DimensionSelection();
         for (final ServerLevel level : server.getAllLevels()) {
-            targets.add(WorldTarget.of(server, level));
+            final WorldTarget target = WorldTarget.of(server, level);
+            targets.add(target);
+            selection.accept(policy, target.getId());
         }
         final int threshold = TrimmyCore.getConfig().getInhabitedTimeTicks();
         WORKER.submit(() -> {
             try {
-                sendAsync(server, source, "TRIMMY_STATUS worlds=" + targets.size() + " threshold_ticks=" + threshold);
+                sendAsync(server, source, "TRIMMY_STATUS worlds=" + targets.size() + " threshold_ticks=" + threshold
+                        + " trimmable=" + selection.getAllowed().size()
+                        + " skipped=" + selection.getSkipped().size());
                 for (final WorldTarget target : targets) {
+                    final DimensionPolicy.Decision decision = policy.decide(target.getId());
+                    if (!decision.isAllowed()) {
+                        sendAsync(server, source, "TRIMMY_SKIPPED_DIMENSION world=" + target.getId()
+                                + " reason=" + decision.label()
+                                + " detail=" + policy.describe(decision, target.getId()));
+                        continue;
+                    }
                     try {
                         final ClaimIndex claims = ClaimIndex.load(
                                 target.getWorldDirectory(), target.getDimensionDirectory(), target.getId());
@@ -110,6 +134,10 @@ public final class TrimmyCommand {
                     } catch (final IOException e) {
                         sendAsync(server, source, "TRIMMY_CLAIMS_ERROR world=" + target.getId() + " error=" + e.getMessage());
                     }
+                }
+                for (final DimensionSelection.Skipped skipped : selection.getSkipped()) {
+                    sendAsync(server, source, "Skipped dimension " + skipped.getDimensionId() + ": "
+                            + skipped.getReason());
                 }
             } finally {
                 RUNNING.set(false);
@@ -128,10 +156,10 @@ public final class TrimmyCommand {
         }
         final MinecraftServer server = source.getServer();
         final boolean allWorlds = "all".equalsIgnoreCase(parts[0]);
-        final List<WorldTarget> targets = new ArrayList<>();
+        final List<WorldTarget> candidates = new ArrayList<>();
         if (allWorlds) {
             for (final ServerLevel level : server.getAllLevels()) {
-                targets.add(WorldTarget.of(server, level));
+                candidates.add(WorldTarget.of(server, level));
             }
         } else {
             final ServerLevel level = findLevel(server, parts[0]);
@@ -146,7 +174,7 @@ public final class TrimmyCommand {
                 send(source, "Unknown dimension '" + parts[0] + "'. Available: " + available + ", all");
                 return 0;
             }
-            targets.add(WorldTarget.of(server, level));
+            candidates.add(WorldTarget.of(server, level));
         }
         final String shapeName = parts[1].toLowerCase(Locale.ROOT);
         if (!"square".equals(shapeName) && !"circle".equals(shapeName)) {
@@ -181,6 +209,36 @@ public final class TrimmyCommand {
             send(source, "'all' is only allowed with dry-run. Run real trims one dimension at a time.");
             return 0;
         }
+        final DimensionPolicy policy = TrimmyCore.getConfig().toDimensionPolicy();
+        final DimensionSelection selection = new DimensionSelection();
+        final List<WorldTarget> targets = new ArrayList<>();
+        for (final WorldTarget candidate : candidates) {
+            if (selection.accept(policy, candidate.getId())) {
+                targets.add(candidate);
+            }
+        }
+        for (final DimensionSelection.Skipped skipped : selection.getSkipped()) {
+            send(source, skipped.getReason());
+        }
+        if (!selection.getSkipped().isEmpty()) {
+            send(source, "TRIMMY_SKIPPED_DIMENSIONS count=" + selection.getSkipped().size()
+                    + " skipped=" + selection.summary());
+        }
+        for (final DimensionSelection.Skipped skipped : selection.getSkipped()) {
+            send(source, "TRIMMY_SKIPPED_DIMENSION world=" + skipped.getDimensionId()
+                    + " reason=" + skipped.getLabel());
+        }
+        if (targets.isEmpty()) {
+            send(source, "No dimension may be trimmed. " + (selection.getSkipped().isEmpty()
+                    ? "No dimensions were selected."
+                    : "All " + selection.getSkipped().size() + " selected dimension(s) were skipped."));
+            send(source, "Nothing was deleted.");
+            return 0;
+        }
+        if (allWorlds && targets.size() != candidates.size()) {
+            send(source, "Continuing with " + targets.size() + " of " + candidates.size()
+                    + " dimensions; the rest were skipped.");
+        }
         final String targetLabel = allWorlds ? "all dimensions" : targets.get(0).getId();
         if (options.isDryRun()) {
             if (!RUNNING.compareAndSet(false, true)) {
@@ -188,7 +246,7 @@ public final class TrimmyCommand {
                 return 0;
             }
             WORKER.submit(() -> runTrim(server, source, targets, shapeName, centerX, centerZ, radiusX, radiusZ,
-                    options, true));
+                    options, true, selection));
             return 1;
         }
         if (RUNNING.get()) {
@@ -238,17 +296,27 @@ public final class TrimmyCommand {
             send(source, "World '" + request.worldId + "' is no longer loaded.");
             return 0;
         }
+        final DimensionPolicy policy = TrimmyCore.getConfig().toDimensionPolicy();
+        final DimensionPolicy.Decision decision = policy.decide(request.worldId);
+        if (!decision.isAllowed()) {
+            RUNNING.set(false);
+            send(source, policy.describe(decision, request.worldId));
+            send(source, "TRIMMY_SKIPPED_DIMENSION world=" + request.worldId + " reason=" + decision.label());
+            send(source, "Nothing was deleted.");
+            return 0;
+        }
         final List<WorldTarget> targets = List.of(WorldTarget.of(server, level));
         send(source, "Confirmed. Starting trim of " + request.worldId + "...");
         WORKER.submit(() -> runTrim(server, source, targets, request.shapeName, request.centerX, request.centerZ,
-                request.radiusX, request.radiusZ, request.options, false));
+                request.radiusX, request.radiusZ, request.options, false, new DimensionSelection()));
         return 1;
     }
 
     private static void runTrim(final MinecraftServer server, final CommandSourceStack source,
                                 final List<WorldTarget> targets, final String shapeName,
                                 final double centerX, final double centerZ, final double radiusX, final double radiusZ,
-                                final TrimOptions options, final boolean dryRun) {
+                                final TrimOptions options, final boolean dryRun,
+                                final DimensionSelection selection) {
         final long startAll = System.currentTimeMillis();
         long totalChunks = 0L;
         long totalEstimated = 0L;
@@ -260,6 +328,10 @@ public final class TrimmyCommand {
         int scannedWorlds = 0;
         try {
             final TrimShape shape = TrimShapes.of(shapeName, centerX, centerZ, radiusX, radiusZ);
+            for (final DimensionSelection.Skipped skipped : selection.getSkipped()) {
+                sendAsync(server, source, "TRIMMY_SKIPPED_DIMENSION world=" + skipped.getDimensionId()
+                        + " reason=" + skipped.getLabel());
+            }
             for (final WorldTarget target : targets) {
                 sendAsync(server, source, dryRun
                         ? "Dry run for " + target.getId() + " (" + shapeName + " " + format(centerX) + ", " + format(centerZ)

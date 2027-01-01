@@ -2,6 +2,64 @@
 
 All notable changes to Trimmy are documented here. Versioning follows semver.
 
+## [1.5.0] — 2026-12-31
+
+Dimension exclusion and a TOML configuration. Trimmy 1.4.0 had no way to skip a
+dimension: the config only held `inhabitedTimeTicks` and `confirmTimeoutSeconds`,
+so a trim that targeted a personal or per-player dimension (compact machines,
+pocket dimensions, per-player worlds) deleted player data.
+
+### Added
+- **Dimension denylist** — `deniedDimensions` in the config lists dimension ids that
+  are never trimmed. A trim that targets one is refused with a clear message before
+  anything runs, and nothing is deleted.
+- **Automatic personal-dimension skip** — dimensions that look like compact
+  machines, pocket dimensions, per-player worlds, or that carry a player UUID are
+  skipped by default, even when they are not in the denylist. They are skipped even
+  when listed in `allowedDimensions`.
+- **Fail-closed classification** — Trimmy only trims a dimension it is confident is
+  an ordinary world dimension. Anything it cannot classify is skipped with the
+  reason `unknown_dimension`. The three vanilla dimensions and any dimension in
+  `allowedDimensions` are always trimmable.
+- **`allowedDimensions`** — explicitly permits dimensions Trimmy cannot recognise.
+- **`allowUnknownDimensions`** — opt-in switch to trim unrecognised dimensions.
+  Defaults to `false`; not recommended.
+- **Skipped-dimension reporting** — `/trimmy status` and `/trimmy trim` list every
+  skipped dimension and why:
+  `TRIMMY_STATUS ... trimmable=<n> skipped=<n>`,
+  `TRIMMY_SKIPPED_DIMENSION world=<id> reason=<label> detail=<text>` and
+  `TRIMMY_SKIPPED_DIMENSIONS count=<n> skipped=<summary>`.
+  Reason labels are `denied_by_config`, `personal_dimension`, `unknown_dimension`
+  and `config_error`.
+- **Confirmation re-check** — `/trimmy confirm` re-runs the dimension policy, so
+  denying a dimension after the request was created stops the trim.
+- **Fail-closed config** — a config file that cannot be parsed falls back to
+  defaults and refuses every dimension until the file is fixed.
+- **TOML configuration** — the config file is now `trimmy.toml` (TOML) instead of
+  `trimmy.json`. A dependency-free TOML parser (`data.Toml`) ships in the shared
+  core, so no third-party library is required at runtime.
+- **Legacy JSON migration** — an existing `trimmy.json` is read once and its
+  `inhabitedTimeTicks` and `confirmTimeoutSeconds` are migrated into the TOML file.
+  The JSON file is never written again.
+- 83 unit tests per lane (was 50), covering the TOML parser, the denylist, the
+  personal-dimension classifier, the fail-closed config path, and the proof that a
+  denied dimension and a personal dimension are both refused/skipped with zero
+  deletions and an unchanged region file.
+
+### Changed
+- Version bumped to 1.5.0 across all lanes; the fourteen-lane CI matrix and the
+  fourteen-asset release workflow are unchanged.
+- `/trimmy reload` now also reports `deniedDimensions`, `allowedDimensions` and
+  `allowUnknownDimensions`, and warns when the config could not be parsed.
+
+### Unchanged
+- Claim detection stays fail-closed: if any claim source cannot be read the trim
+  aborts and nothing is deleted.
+- Claimed chunks are never deleted, in either mode.
+- The inhabited threshold, the `unclaimed` mode, the dry-run/confirm workflow and
+  the one-dimension-at-a-time rule for real trims are unchanged.
+- `all` is still dry-run only.
+
 ## [1.4.0] — 2026-12-31
 
 Explicit unclaimed-only trim mode. Previously Trimmy could only delete chunks by
