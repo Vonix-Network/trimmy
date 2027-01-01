@@ -241,20 +241,23 @@ Full documentation lives in [`docs/`](docs/INDEX.md):
 
 | Document | Contents |
 | --- | --- |
+| [User Guide](docs/GUIDE.md) | Concepts (chunks, regions, inhabited time, claims), what a trim does on disk, step-by-step first trim, operator notes |
 | [Installation](docs/INSTALLATION.md) | Choosing the lane jar, requirements, install/update/uninstall, verification |
 | [Commands](docs/COMMANDS.md) | Complete command reference, argument grammar, shapes, thresholds, output markers |
 | [Claim Protection](docs/CLAIM-PROTECTION.md) | Provider list, exact on-disk paths/schemas, fail-closed rules, adding providers |
-| [Configuration](docs/CONFIGURATION.md) | `trimmy.toml` fields, dimension exclusion, defaults, validation, reload semantics |
-| [Safety & Operations](docs/SAFETY.md) | Backup/dry-run/confirm workflow, `save-off`, spawn area caveat, rollback, limits |
+| [Configuration](docs/CONFIGURATION.md) | `trimmy.toml` fields, dimension exclusion, backup hook, scheduled trims, reports, defaults, validation, reload |
+| [Safety & Operations](docs/SAFETY.md) | Backup/dry-run/confirm workflow, `save-off`, scheduled-run policy, cancel semantics, spawn area caveat, rollback |
+| [Performance](docs/PERFORMANCE.md) | Scan cost model, measured benchmarks, memory/disk behaviour, tuning advice |
+| [FAQ](docs/FAQ.md) | Short answers: player builds, undo, disk usage, spawn regen, skipped dimensions, scheduling, automation |
 | [Architecture](docs/ARCHITECTURE.md) | Multi-lane layout, loader glue, execution flow, threading, region engine, counters |
 | [Compatibility](docs/COMPATIBILITY.md) | Full 14-lane matrix, tested stack, claim mod versions, world format |
 | [Testing](docs/TESTING.md) | Test strategy, 113-test inventory, 14-lane CI matrix, live server protocol |
-| [Troubleshooting](docs/TROUBLESHOOTING.md) | Common errors, skipped regions, claim aborts, spawn regen, diagnostics |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Common errors, skipped regions, claim aborts, backup/schedule/report failures, spawn regen |
 | [Development](docs/DEVELOPMENT.md) | Lane generator, toolchains, clean-room policy, adding loaders/versions, release checklist |
 | [Roadmap](docs/ROADMAP.md) | Completed lane matrix and future claim-provider/feature work |
 | [Publishing](docs/PUBLISHING.md) | CurseForge/Modrinth/GitHub release metadata, 14-asset matrix checklist |
 | [CurseForge Kit](docs/CURSEFORGE.md) | Copy-paste project fields, full description, file metadata and changelog |
-| [Test Evidence](docs/TEST-EVIDENCE.md) | Recorded CI and live Forge 1.18.2 server evidence |
+| [Test Evidence](docs/TEST-EVIDENCE.md) | Recorded CI, benchmark and live-server evidence |
 
 Project policies: [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [Code of Conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md).

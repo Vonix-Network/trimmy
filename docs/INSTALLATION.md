@@ -48,7 +48,7 @@ Trimmy adds no blocks, items, entities, networking, or client screens.
 5. Confirm the log contains a line like:
 
    ```text
-   [trimmy/]: Trimmy 1.6.0 ready (threshold=6000 ticks, confirmTimeout=60s)
+   [trimmy/]: Trimmy 1.6.0 ready (threshold=6000 ticks, confirmTimeout=60s, schedule=disabled, backup=no hook)
    ```
 
 6. Trimmy creates `config/trimmy.toml` in the server's config directory on first

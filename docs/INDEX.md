@@ -8,11 +8,14 @@ contains the complete reference documentation. Start with the
 
 | You want to… | Read |
 | --- | --- |
+| Learn the concepts and run a first trim | [GUIDE.md](GUIDE.md) |
 | Install or upgrade Trimmy on a server | [INSTALLATION.md](INSTALLATION.md) |
 | Look up a command, argument, output line, or error | [COMMANDS.md](COMMANDS.md) |
 | Understand which claim mods are protected and how their files are read | [CLAIM-PROTECTION.md](CLAIM-PROTECTION.md) |
-| Change thresholds, confirm timeout, or config behaviour | [CONFIGURATION.md](CONFIGURATION.md) |
+| Change thresholds, confirm timeout, backup, schedule or config behaviour | [CONFIGURATION.md](CONFIGURATION.md) |
 | Run a safe live trim with backups and rollback | [SAFETY.md](SAFETY.md) |
+| Size a trim and understand scan cost / benchmarks | [PERFORMANCE.md](PERFORMANCE.md) |
+| Get a short answer to a common question | [FAQ.md](FAQ.md) |
 | Understand the implementation, data flow and counters | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Check supported versions, loaders and compatibility | [COMPATIBILITY.md](COMPATIBILITY.md) |
 | See how Trimmy is tested and review recorded evidence | [TESTING.md](TESTING.md), [TEST-EVIDENCE.md](TEST-EVIDENCE.md) |
