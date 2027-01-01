@@ -7,11 +7,13 @@ claimed chunk safe. No world download, no client mod, no external services.
 [![Build and Test](https://github.com/Vonix-Network/trimmy/actions/workflows/build.yml/badge.svg)](https://github.com/Vonix-Network/trimmy/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/Vonix-Network/trimmy)](https://github.com/Vonix-Network/trimmy/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5%20%E2%80%93%2026.1.2-62B47A.png)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5%20%E2%80%93%2026.4.1-62B47A.png)
 
-> **Current release:** 1.6.0 — all fourteen lanes built by CI: **1.16.5/1.17.1/
-> 1.18.2/1.19.2/1.20.1 Fabric + Forge**, 1.21.1 Fabric + NeoForge, 26.1.2
-> NeoForge, and the **Paper/Spigot plugin** (1.18.2–1.21.x).
+> **Current release:** 1.6.0 — all 23 lanes built by CI: **1.16.5/1.17.1/
+> 1.18.2/1.19.2/1.20.1 Fabric + Forge**, 1.21.1 Fabric + NeoForge, 1.21.11
+> Fabric + NeoForge, 26.1.2 Fabric + NeoForge, 26.2 Fabric + NeoForge, 26.3
+> Fabric + NeoForge, 26.4.1 Fabric + NeoForge (beta), and the **Paper/Spigot
+> plugin** (1.18.2–1.21.x).
 
 ---
 
@@ -25,7 +27,11 @@ claimed chunk safe. No world download, no client mod, no external services.
 | 1.19.2 | ✅ | — | ✅ | 17 | `trimmy-1.19.2-<loader>-1.6.0.jar` |
 | 1.20.1 | ✅ | — | ✅ | 17 | `trimmy-1.20.1-<loader>-1.6.0.jar` |
 | 1.21.1 | — | ✅ | ✅ | 21 | `trimmy-1.21.1-<loader>-1.6.0.jar` |
-| 26.1.2 | — | ✅ | — | 25 | `trimmy-26.1.2-neoforge-1.6.0.jar` |
+| 1.21.11 | — | ✅ 21.11.45 | ✅ loader 0.20.1 / API 0.141.7+1.21.11 | 21 | `trimmy-1.21.11-<loader>-1.6.0.jar` |
+| 26.1.2 | — | ✅ 26.1.2.93 | ✅ loader 0.20.1 / API 0.155.5+26.1.2 | 25 | `trimmy-26.1.2-<loader>-1.6.0.jar` |
+| 26.2 | — | ✅ 26.2.0.95 | ✅ loader 0.20.1 / API 0.161.2+26.2 | 25 | `trimmy-26.2-<loader>-1.6.0.jar` |
+| 26.3 | — | ✅ 26.3.0.119 | ✅ loader 0.20.1 / API 0.170.0+26.3 | 25 | `trimmy-26.3-<loader>-1.6.0.jar` |
+| 26.4.1 | — | ✅ 26.4.1.9-beta (ModDevGradle 2.0.152) | ✅ loader 0.20.1 / API 0.170.1+26.4.1 | 25 | `trimmy-26.4.1-<loader>-1.6.0.jar` |
 
 **Paper / Spigot plugin:** `trimmy-paper-1.6.0.jar` — one Bukkit plugin jar for
 Paper/Spigot servers on Minecraft 1.18.2–1.21.x (compiled against Bukkit 1.18.2 API,
@@ -44,10 +50,12 @@ requirement); 1.17.1 targets Java 17.
 
 Every lane is **server-side only**: clients do not need Trimmy. Fabric lanes depend
 on Fabric API for command registration; Forge/NeoForge lanes have no extra mod
-dependencies. The repository layout follows Vonix Server Utilities (VSU): one
-directory per Minecraft version containing shared `common/` code plus loader-specific
-modules, with the 26.1.2 lane as a standalone NeoForge/ModDevGradle project and the
-Paper plugin as a separate Bukkit API project sharing the same pure core.
+dependencies. The legacy lanes follow Vonix Server Utilities (VSU): one directory
+per Minecraft version containing shared `common/` code plus loader-specific modules.
+1.21.11, 26.x and Paper are standalone single-loader projects: NeoForge lanes use
+ModDevGradle, 26.x Fabric lanes use the new unobfuscated-Minecraft Loom model
+(`com.mojang:minecraft`, no mappings), and the Paper plugin is a separate Bukkit API
+project. All of them compile the same shared core and run the same 113-test suite.
 
 ## Why Trimmy
 
@@ -265,8 +273,8 @@ Full documentation lives in [`docs/`](docs/INDEX.md):
 | [Performance](docs/PERFORMANCE.md) | Scan cost model, measured benchmarks, memory/disk behaviour, tuning advice |
 | [FAQ](docs/FAQ.md) | Short answers: player builds, undo, disk usage, spawn regen, skipped dimensions, scheduling, automation |
 | [Architecture](docs/ARCHITECTURE.md) | Multi-lane layout, loader glue, execution flow, threading, region engine, counters |
-| [Compatibility](docs/COMPATIBILITY.md) | Full 14-lane matrix, tested stack, claim mod versions, world format |
-| [Testing](docs/TESTING.md) | Test strategy, 113-test inventory, 14-lane CI matrix, live server protocol |
+| [Compatibility](docs/COMPATIBILITY.md) | Full 23-lane matrix, tested stack, claim mod versions, world format |
+| [Testing](docs/TESTING.md) | Test strategy, 113-test inventory, 23-lane CI matrix, live server protocol |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common errors, skipped regions, claim aborts, backup/schedule/report failures, spawn regen |
 | [Development](docs/DEVELOPMENT.md) | Lane generator, toolchains, clean-room policy, adding loaders/versions, release checklist |
 | [Roadmap](docs/ROADMAP.md) | Completed lane matrix and future claim-provider/feature work |
@@ -311,12 +319,12 @@ trimmy/
 ├── trimmy-26.1.2-neoforge/        standalone NeoForge/ModDevGradle lane
 ├── trimmy-paper/                  standalone Paper/Spigot plugin lane (Bukkit API)
 ├── docs/                          full documentation
-└── .github/workflows/             build.yml (14-lane CI) + release.yml (14-asset release)
+└── .github/workflows/             build.yml (23-lane CI) + release.yml (23-asset release)
 ```
 
 ## Build
 
-Each lane is an independent Gradle project with its own wrapper; CI builds all fourteen
+Each lane is an independent Gradle project with its own wrapper; CI builds all 23
 lanes with JDK 17 (1.18–1.20), JDK 21 (1.21.1) and JDK 25 (26.1.2):
 
 ```bash

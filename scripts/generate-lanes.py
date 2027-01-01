@@ -162,6 +162,11 @@ def copy_shared_tests(dest_test_root: Path):
         shutil.copy2(f, target)
 
 
+def modern_mc_api(mc: str) -> bool:
+    """1.21.11 renamed ResourceLocation to Identifier and replaced hasPermission(int)."""
+    return mc == "1.21.11" or mc.startswith("26.")
+
+
 def command_source(mc: str) -> str:
     template = (TEMPLATES / "TrimmyCommand.java.tmpl").read_text(encoding="utf-8")
     if mc in ("1.16.5", "1.17.1", "1.18.2"):
@@ -180,7 +185,7 @@ def command_source(mc: str) -> str:
         broadcast_import = ""
         broadcast_body = 'server.getPlayerList().broadcastSystemMessage(Component.literal("[Trimmy] " + message), false);'
     player_count = "server.getPlayerList().getPlayerCount()"
-    if mc == "26.1.2":
+    if modern_mc_api(mc):
         dim_expr = "level.dimension().identifier().toString()"
         requires = ("source -> {\n"
                     "                    if (!source.isPlayer()) {\n"
@@ -200,14 +205,14 @@ def command_source(mc: str) -> str:
             .replace("{PLAYER_COUNT}", player_count)
             .replace("{DIMENSION_ID_EXPR}", dim_expr)
             .replace("{REQUIRES}", requires))
-    if mc == "26.1.2":
+    if modern_mc_api(mc):
         out = out.replace("candidate.dimension().location()", "candidate.dimension().identifier()")
     return out
 
 
 def world_target_source(mc: str) -> str:
     template = (TEMPLATES / "WorldTarget.java.tmpl").read_text(encoding="utf-8")
-    dim_expr = "level.dimension().identifier().toString()" if mc == "26.1.2" else "level.dimension().location().toString()"
+    dim_expr = "level.dimension().identifier().toString()" if modern_mc_api(mc) else "level.dimension().location().toString()"
     return template.replace("{DIMENSION_ID_EXPR}", dim_expr)
 
 
@@ -1353,9 +1358,336 @@ side = "BOTH"
 ''')
 
 
+# ---------------- standalone lanes for 1.21.11 and 26.x ----------------
+
+REFLECTIVE_CACHE_HANDLER = NEOFORGE_26_CACHE_HANDLER.replace(
+    "public final class NeoForgeRegionCacheHandler",
+    "public final class ReflectiveRegionCacheHandler",
+).replace(
+    "Best-effort NeoForge 26.1.2 region-cache eviction",
+    "Best-effort region-cache eviction (reflection only)",
+)
+
+STANDALONE_FABRIC_ENTRY = '''package network.vonix.trimmy.fabric;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import network.vonix.trimmy.TrimmyCore;
+import network.vonix.trimmy.command.TrimmyCommand;
+import network.vonix.trimmy.platform.ReflectiveRegionCacheHandler;
+import network.vonix.trimmy.platform.TrimmyTicker;
+
+public final class TrimmyFabric implements ModInitializer {
+    @Override
+    public void onInitialize() {
+        TrimmyCore.configure(FabricLoader.getInstance().getConfigDir(), new ReflectiveRegionCacheHandler());
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            TrimmyCore.onServerStarting();
+            TrimmyTicker.start(server);
+        });
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> TrimmyCommand.register(dispatcher));
+    }
+}
+'''
+
+STANDALONE_FABRIC_LANES = [
+    {"mc": "1.21.11", "java": 21, "toolchain": 25, "gradle": "9.9.4", "minecraft_dep": "net.minecraft:minecraft:1.21.11",
+     "mappings": True, "fabric_loader": "0.20.1", "fabric_api": "0.141.7+1.21.11"},
+    {"mc": "26.1.2", "java": 25, "toolchain": 25, "gradle": "9.9.4", "minecraft_dep": "com.mojang:minecraft:26.1.2",
+     "mappings": False, "fabric_loader": "0.20.1", "fabric_api": "0.155.5+26.1.2"},
+    {"mc": "26.2", "java": 25, "toolchain": 25, "gradle": "9.9.4", "minecraft_dep": "com.mojang:minecraft:26.2",
+     "mappings": False, "fabric_loader": "0.20.1", "fabric_api": "0.161.2+26.2"},
+    {"mc": "26.3", "java": 25, "toolchain": 25, "gradle": "9.9.4", "minecraft_dep": "com.mojang:minecraft:26.3",
+     "mappings": False, "fabric_loader": "0.20.1", "fabric_api": "0.170.0+26.3"},
+    {"mc": "26.4.1", "java": 25, "toolchain": 25, "gradle": "9.9.4", "minecraft_dep": "com.mojang:minecraft:26.4.1",
+     "mappings": False, "fabric_loader": "0.20.1", "fabric_api": "0.170.1+26.4.1"},
+]
+
+STANDALONE_NEOFORGE_LANES = [
+    {"mc": "1.21.11", "java": 21, "gradle": "9.9.4", "neoforge": "21.11.45", "moddev": "2.0.140"},
+    {"mc": "26.1.2", "java": 25, "gradle": "9.2.0", "neoforge": "26.1.2.93", "moddev": "2.0.140"},
+    {"mc": "26.2", "java": 25, "gradle": "9.9.4", "neoforge": "26.2.0.95", "moddev": "2.0.152"},
+    {"mc": "26.3", "java": 25, "gradle": "9.9.4", "neoforge": "26.3.0.119", "moddev": "2.0.152"},
+    {"mc": "26.4.1", "java": 25, "gradle": "9.9.4", "neoforge": "26.4.1.9-beta", "moddev": "2.0.152"},
+]
+
+
+def copy_wrapper(lane: Path, tpl: Path, gradle: str):
+    for f in ["gradlew", "gradlew.bat"]:
+        shutil.copy2(tpl / f, lane / f)
+    os.chmod(lane / "gradlew", 0o755)
+    wrapper_dir = lane / "gradle" / "wrapper"
+    if (tpl / "gradle" / "wrapper" / "gradle-wrapper.jar").exists():
+        shutil.copytree(tpl / "gradle", lane / "gradle")
+    else:
+        wrapper_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / "trimmy-26.1.2-neoforge" / "gradle/wrapper/gradle-wrapper.jar",
+                     wrapper_dir / "gradle-wrapper.jar")
+    write(wrapper_dir / "gradle-wrapper.properties",
+          "distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\n"
+          f"distributionUrl=https\\://services.gradle.org/distributions/gradle-{gradle}-bin.zip\n"
+          "networkTimeout=10000\nvalidateDistributionUrl=true\n"
+          "zipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n")
+
+
+def generate_standalone_fabric_lane(v: dict):
+    lane = ROOT / f"trimmy-{v['mc']}-fabric"
+    if lane.exists():
+        shutil.rmtree(lane)
+    lane.mkdir(parents=True)
+    copy_wrapper(lane, VSU / "vonix_server_utils-26.1.2-neoforge-template", v["gradle"])
+    write(lane / ".gitignore", ".gradle/\nbuild/\nrun/\nout/\n")
+    write(lane / "gradle.properties", f'''org.gradle.jvmargs=-Xmx3G
+org.gradle.daemon=false
+org.gradle.parallel=true
+org.gradle.configuration-cache=false
+
+mod_version = {VERSION}
+maven_group = {GROUP}
+archives_name = trimmy
+minecraft_version = {v["mc"]}
+fabric_loader_version = {v["fabric_loader"]}
+fabric_api_version = {v["fabric_api"]}
+''')
+    plugin = "id 'net.fabricmc.fabric-loom' version '1.20-SNAPSHOT'" if not v["mappings"] else "id 'fabric-loom' version '1.20.2'"
+    mapping_dep = "" if not v["mappings"] else "    mappings loom.officialMojangMappings()\n"
+    loader_scope = "implementation" if not v["mappings"] else "modImplementation"
+    write(lane / "settings.gradle", '''pluginManagement {
+    repositories {
+        maven {
+            name = 'Fabric'
+            url = 'https://maven.fabricmc.net/'
+        }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
+}
+
+rootProject.name = 'trimmy-%s-fabric'
+''' % v["mc"])
+    write(lane / "build.gradle", f'''plugins {{
+    {plugin}
+}}
+
+version = mod_version
+group = maven_group
+
+base {{
+    archivesName = "trimmy-${{minecraft_version}}-fabric"
+}}
+
+java {{
+    toolchain.languageVersion = JavaLanguageVersion.of({v["toolchain"]})
+    withSourcesJar()
+}}
+
+repositories {{
+    mavenCentral()
+}}
+
+dependencies {{
+    minecraft "{v["minecraft_dep"]}"
+{mapping_dep}    {loader_scope} "net.fabricmc:fabric-loader:${{fabric_loader_version}}"
+    {loader_scope} "net.fabricmc.fabric-api:fabric-api:${{fabric_api_version}}"
+    testImplementation "junit:junit:4.13.2"
+    testRuntimeOnly "org.slf4j:slf4j-nop:2.0.13"
+}}
+
+tasks.withType(JavaCompile).configureEach {{
+    it.options.release = {v["java"]}
+}}
+
+processResources {{
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") {{
+        expand version: project.version
+    }}
+}}
+
+tasks.named("test") {{
+    useJUnit()
+    testLogging {{
+        events "passed", "skipped", "failed"
+    }}
+}}
+''')
+    src_java = lane / "src/main/java"
+    copy_shared_sources(src_java)
+    copy_shared_tests(lane / "src/test/java")
+    write(src_java / "network/vonix/trimmy/command/TrimmyCommand.java", command_source(v["mc"]))
+    write(src_java / "network/vonix/trimmy/platform/WorldTarget.java", world_target_source(v["mc"]))
+    write(src_java / "network/vonix/trimmy/platform/ReflectiveRegionCacheHandler.java", REFLECTIVE_CACHE_HANDLER)
+    write(src_java / "network/vonix/trimmy/fabric/TrimmyFabric.java", STANDALONE_FABRIC_ENTRY)
+    write(lane / "src/main/resources/fabric.mod.json", f'''{{
+  "schemaVersion": 1,
+  "id": "{MOD_ID}",
+  "version": "${{version}}",
+  "name": "Trimmy",
+  "description": "Server-side world trim mod by Vonix Network: inhabited-time filter, dry-run and claim protection for Flan, Open Parties and Claims, FTB Chunks and ClaimChunk.",
+  "authors": ["Vonix Network"],
+  "contact": {{"sources": "https://github.com/Vonix-Network/trimmy", "issues": "https://github.com/Vonix-Network/trimmy/issues"}},
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {{"main": ["network.vonix.trimmy.fabric.TrimmyFabric"]}},
+  "depends": {{
+    "fabricloader": ">={v["fabric_loader"]}",
+    "minecraft": "~{v["mc"]}",
+    "java": ">={v["java"]}",
+    "fabric-api": "*"
+  }}
+}}
+''')
+
+
+def generate_standalone_neoforge_lane(v: dict, handler_class: str = "NeoForgeRegionCacheHandler"):
+    lane = ROOT / f"trimmy-{v['mc']}-neoforge"
+    if lane.exists():
+        shutil.rmtree(lane)
+    lane.mkdir(parents=True)
+    copy_wrapper(lane, VSU / "vonix_server_utils-26.1.2-neoforge-template", v["gradle"])
+    write(lane / ".gitignore", ".gradle/\nbuild/\nrun/\nout/\n")
+    write(lane / "gradle.properties", f'''org.gradle.jvmargs=-Xmx3G
+org.gradle.daemon=false
+org.gradle.parallel=true
+org.gradle.configuration-cache=false
+
+mod_version = {VERSION}
+maven_group = {GROUP}
+archives_name = trimmy
+
+minecraft_version = {v["mc"]}
+neoforge_version = {v["neoforge"]}
+moddevgradle_version = {v["moddev"]}
+enabled_platforms = neoforge
+single_loader = true
+''')
+    write(lane / "settings.gradle", f'''pluginManagement {{
+    repositories {{
+        gradlePluginPortal()
+        mavenCentral()
+        maven {{
+            name = "NeoForged"
+            url = "https://maven.neoforged.net/releases"
+            content {{ includeGroup "net.neoforged" }}
+        }}
+    }}
+}}
+
+plugins {{
+    id "org.gradle.toolchains.foojay-resolver-convention" version "0.8.0"
+}}
+
+rootProject.name = "trimmy-{v["mc"]}-neoforge"
+''')
+    write(lane / "build.gradle", f'''plugins {{
+    id "net.neoforged.moddev" version "{v["moddev"]}"
+    id "maven-publish"
+}}
+
+version = mod_version
+group = maven_group
+
+base {{
+    archivesName = "trimmy-${{minecraft_version}}-neoforge"
+}}
+
+java {{
+    toolchain.languageVersion = JavaLanguageVersion.of({v["java"]})
+    withSourcesJar()
+}}
+
+repositories {{
+    mavenCentral()
+    maven {{ url = "https://libraries.minecraft.net/" }}
+}}
+
+dependencies {{
+    testImplementation "junit:junit:4.13.2"
+    testRuntimeOnly "org.slf4j:slf4j-nop:2.0.13"
+}}
+
+neoForge {{
+    version = neoforge_version
+    runs {{
+        server {{
+            server()
+            gameDirectory = project.file("runs/server")
+        }}
+    }}
+    mods {{
+        trimmy {{
+            sourceSet sourceSets.main
+        }}
+    }}
+}}
+
+processResources {{
+    inputs.property "version", project.version
+    filesMatching("META-INF/neoforge.mods.toml") {{
+        expand version: project.version
+    }}
+}}
+
+tasks.named("test") {{
+    useJUnit()
+    testLogging {{
+        events "passed", "skipped", "failed"
+    }}
+}}
+''')
+    src_java = lane / "src/main/java"
+    copy_shared_sources(src_java)
+    copy_shared_tests(lane / "src/test/java")
+    write(src_java / "network/vonix/trimmy/command/TrimmyCommand.java", command_source(v["mc"]))
+    write(src_java / "network/vonix/trimmy/platform/WorldTarget.java", world_target_source(v["mc"]))
+    handler_name = "ReflectiveRegionCacheHandler" if handler_class == "ReflectiveRegionCacheHandler" else "NeoForgeRegionCacheHandler"
+    handler_src = REFLECTIVE_CACHE_HANDLER if handler_class == "ReflectiveRegionCacheHandler" else NEOFORGE_26_CACHE_HANDLER
+    write(src_java / f"network/vonix/trimmy/platform/{handler_name}.java", handler_src)
+    entry = NEOFORGE_26_ENTRY.replace("NeoForgeRegionCacheHandler", handler_name)
+    write(src_java / "network/vonix/trimmy/neoforge/TrimmyNeoForge.java", entry)
+    write(lane / "src/main/resources/META-INF/neoforge.mods.toml", f'''modLoader = "javafml"
+loaderVersion = "[11,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/Vonix-Network/trimmy/issues"
+
+[[mods]]
+modId = "{MOD_ID}"
+version = "${{version}}"
+displayName = "Trimmy"
+displayURL = "https://github.com/Vonix-Network/trimmy"
+authors = "Vonix Network"
+description = "Server-side world trim mod (inspired by Chunky and MCA Selector) with inhabited-time filtering, dry-run and claim protection for Flan, Open Parties and Claims, FTB Chunks and ClaimChunk."
+displayTest = "IGNORE_SERVER_VERSION"
+
+[[dependencies.{MOD_ID}]]
+modId = "neoforge"
+type = "required"
+versionRange = "[{v["neoforge"]},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.{MOD_ID}]]
+modId = "minecraft"
+type = "required"
+versionRange = "[{v["mc"]}]"
+ordering = "NONE"
+side = "BOTH"
+''')
+
+
 if __name__ == "__main__":
     for version in VERSIONS:
         generate_architectury_lane(version)
         print("generated", version["dir"])
-    generate_neoforge_26_lane()
-    print("generated trimmy-26.1.2-neoforge")
+    for v in STANDALONE_FABRIC_LANES:
+        generate_standalone_fabric_lane(v)
+        print("generated trimmy-%s-fabric" % v["mc"])
+    for v in STANDALONE_NEOFORGE_LANES:
+        generate_standalone_neoforge_lane(v)
+        print("generated trimmy-%s-neoforge" % v["mc"])

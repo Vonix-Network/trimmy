@@ -102,6 +102,24 @@ run on a schedule, or export a report.
   tuning) and [FAQ](docs/FAQ.md), plus updated index/README document tables and
   command/config/safety/troubleshooting references for the 1.6.0 features.
 
+### Ports (same 1.6.0, post-release)
+
+- New lanes, each building and running the full 113-test suite: **Fabric 1.21.11**,
+  **NeoForge 1.21.11**, **Fabric 26.1.2**, **Fabric + NeoForge 26.2**,
+  **Fabric + NeoForge 26.3**, and **Fabric + NeoForge 26.4.1 (beta)**. The original
+  fourteen lanes are unchanged; no config, command or behaviour changes ride along.
+- 1.21.11 and 26.x command generation follows the renamed vanilla API
+  (`ResourceKey#identifier()`, `CommandSourceStack#permissions()` with
+  `PermissionLevel.byId(4)`); the 26.x Fabric lanes build against the unobfuscated
+  Minecraft jars (`com.mojang:minecraft`, no mappings, Loom
+  `net.fabricmc.fabric-loom`, Java 25).
+- NeoForge 26.2+ initially failed in NeoForm's vanilla recompile
+  (`HolderSet$1` weaker-access error). Bumping the 26.x NeoForge lanes to
+  ModDevGradle **2.0.152** fixes it; 1.21.11 and 26.1.2 keep 2.0.140.
+- Region-cache eviction on the new lanes is best-effort reflection (no mixins/ATs);
+  a restart after a real trim is always safe and is recommended where the internal
+  layout differs.
+
 ## [1.5.0] — 2026-12-31
 
 Dimension exclusion and a TOML configuration. Trimmy 1.4.0 had no way to skip a

@@ -16,9 +16,18 @@ Minecraft version and loader of your server:
 | Minecraft 1.21.1 NeoForge | `trimmy-1.21.1-neoforge-1.6.0.jar` | — |
 | Minecraft 1.21.1 Fabric | `trimmy-1.21.1-fabric-1.6.0.jar` | Fabric API |
 | Minecraft 26.1.2 NeoForge | `trimmy-26.1.2-neoforge-1.6.0.jar` | — |
+| Minecraft 26.1.2 Fabric | `trimmy-26.1.2-fabric-1.6.0.jar` | Fabric API |
+| Minecraft 1.21.11 NeoForge | `trimmy-1.21.11-neoforge-1.6.0.jar` | — |
+| Minecraft 1.21.11 Fabric | `trimmy-1.21.11-fabric-1.6.0.jar` | Fabric API |
+| Minecraft 26.2 NeoForge | `trimmy-26.2-neoforge-1.6.0.jar` | — |
+| Minecraft 26.2 Fabric | `trimmy-26.2-fabric-1.6.0.jar` | Fabric API |
+| Minecraft 26.3 NeoForge | `trimmy-26.3-neoforge-1.6.0.jar` | — |
+| Minecraft 26.3 Fabric | `trimmy-26.3-fabric-1.6.0.jar` | Fabric API |
+| Minecraft 26.4.1 NeoForge (beta) | `trimmy-26.4.1-neoforge-1.6.0.jar` | — |
+| Minecraft 26.4.1 Fabric | `trimmy-26.4.1-fabric-1.6.0.jar` | Fabric API |
 
-Java requirements: **17** for 1.18.2/1.19.2/1.20.1 lanes, **21** for 1.21.1,
-**25** for 26.1.2.
+Java requirements: **17** for 1.18.2/1.19.2/1.20.1 lanes, **21** for 1.21.1 and
+1.21.11, **25** for 26.1.2/26.2/26.3/26.4.1.
 
 Trimmy is server-side only (`environment: server` on Fabric,
 `displayTest = "IGNORE_SERVER_VERSION"` on Forge/NeoForge). Do **not** install it on

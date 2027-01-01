@@ -35,7 +35,7 @@ trimmy/
 ├── trimmy-1.21.1-fabric-neoforge/ common/ + fabric/ + neoforge/
 ├── trimmy-26.1.2-neoforge/        standalone NeoForge/ModDevGradle project
 ├── trimmy-paper/                  standalone Paper/Spigot plugin (Bukkit API 1.18.2)
-└── .github/workflows/             build.yml (14-lane CI) + release.yml (14-asset release)
+└── .github/workflows/             build.yml (23-lane CI) + release.yml (23-asset release)
 ```
 
 Each generated lane contains the shared core plus version-specific files:

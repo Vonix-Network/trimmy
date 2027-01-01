@@ -200,9 +200,9 @@ Implement in `shared/main/java/network/vonix/trimmy/trim/`, add tests under
    - `CHANGELOG.md` (new semver section)
    - docs release/matrix references (`README.md`, `docs/INDEX.md`,
      `docs/TEST-EVIDENCE.md`, `docs/PUBLISHING.md`)
-2. Regenerate lanes, commit, push; wait for the **fourteen-lane** `Build and Test
+2. Regenerate lanes, commit, push; wait for the **23-lane** `Build and Test
    Trimmy` workflow to pass on the exact commit.
-3. Download all fourteen CI artifacts; record SHA256 for each release jar:
+3. Download all 23 CI artifacts; record SHA256 for each release jar:
    `trimmy-1.16.5-fabric`, `trimmy-1.16.5-forge`, `trimmy-1.17.1-fabric`,
    `trimmy-1.17.1-forge`, `trimmy-1.18.2-fabric`, `trimmy-1.18.2-forge`,
    `trimmy-1.19.2-fabric`, `trimmy-1.19.2-forge`, `trimmy-1.20.1-fabric`,
@@ -213,10 +213,10 @@ Implement in `shared/main/java/network/vonix/trimmy/trim/`, add tests under
    nested `.jar` entries; no unexpected package prefixes).
 5. Optionally run the live Forge 1.18.2 smoke test with the exact lane jar.
 6. Tag `v<version>` at the release commit and push the tag. The tag-triggered
-   `Release Trimmy` workflow builds all fourteen lanes from the tag, selects one jar per
+   `Release Trimmy` workflow builds all 23 lanes from the tag, selects one jar per
    lane (including `trimmy-paper-1.6.0.jar`), publishes the GitHub release with ten
    assets + `SHA256SUMS`.
-7. Read back the release remotely: confirm fourteen assets, compare each asset SHA256
+7. Read back the release remotely: confirm 23 assets, compare each asset SHA256
    with the CI artifact and with `SHA256SUMS`; confirm tag commit == release target.
 8. For CurseForge/Modrinth: upload the matching lane jars to the project with Game
    Versions 1.18.2/1.19.2/1.20.1/1.21.1/26.1.2 and loaders Forge/Fabric/NeoForge as
