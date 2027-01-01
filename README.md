@@ -9,7 +9,7 @@ claimed chunk safe. No world download, no client mod, no external services.
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.16.5%20%E2%80%93%2026.1.2-62B47A.png)
 
-> **Current release:** 1.5.0 — all fourteen lanes built by CI: **1.16.5/1.17.1/
+> **Current release:** 1.6.0 — all fourteen lanes built by CI: **1.16.5/1.17.1/
 > 1.18.2/1.19.2/1.20.1 Fabric + Forge**, 1.21.1 Fabric + NeoForge, 26.1.2
 > NeoForge, and the **Paper/Spigot plugin** (1.18.2–1.21.x).
 
@@ -19,15 +19,15 @@ claimed chunk safe. No world download, no client mod, no external services.
 
 | Minecraft | Forge | NeoForge | Fabric | Java | Jar pattern |
 | --- | --- | --- | --- | --- | --- |
-| 1.16.5 | ✅ 36.2.x | — | ✅ loader 0.15.11 / API 0.42.0+1.16 | 11+ | `trimmy-1.16.5-<loader>-1.5.0.jar` |
-| 1.17.1 | ✅ 37.1.x | — | ✅ loader 0.19.2 / API 0.46.1+1.17 | 17 | `trimmy-1.17.1-<loader>-1.5.0.jar` |
-| 1.18.2 | ✅ | — | ✅ | 17 | `trimmy-1.18.2-<loader>-1.5.0.jar` |
-| 1.19.2 | ✅ | — | ✅ | 17 | `trimmy-1.19.2-<loader>-1.5.0.jar` |
-| 1.20.1 | ✅ | — | ✅ | 17 | `trimmy-1.20.1-<loader>-1.5.0.jar` |
-| 1.21.1 | — | ✅ | ✅ | 21 | `trimmy-1.21.1-<loader>-1.5.0.jar` |
-| 26.1.2 | — | ✅ | — | 25 | `trimmy-26.1.2-neoforge-1.5.0.jar` |
+| 1.16.5 | ✅ 36.2.x | — | ✅ loader 0.15.11 / API 0.42.0+1.16 | 11+ | `trimmy-1.16.5-<loader>-1.6.0.jar` |
+| 1.17.1 | ✅ 37.1.x | — | ✅ loader 0.19.2 / API 0.46.1+1.17 | 17 | `trimmy-1.17.1-<loader>-1.6.0.jar` |
+| 1.18.2 | ✅ | — | ✅ | 17 | `trimmy-1.18.2-<loader>-1.6.0.jar` |
+| 1.19.2 | ✅ | — | ✅ | 17 | `trimmy-1.19.2-<loader>-1.6.0.jar` |
+| 1.20.1 | ✅ | — | ✅ | 17 | `trimmy-1.20.1-<loader>-1.6.0.jar` |
+| 1.21.1 | — | ✅ | ✅ | 21 | `trimmy-1.21.1-<loader>-1.6.0.jar` |
+| 26.1.2 | — | ✅ | — | 25 | `trimmy-26.1.2-neoforge-1.6.0.jar` |
 
-**Paper / Spigot plugin:** `trimmy-paper-1.5.0.jar` — one Bukkit plugin jar for
+**Paper / Spigot plugin:** `trimmy-paper-1.6.0.jar` — one Bukkit plugin jar for
 Paper/Spigot servers on Minecraft 1.18.2–1.21.x (compiled against Bukkit 1.18.2 API,
 Java 17). Install in `plugins/`, configure `plugins/Trimmy/trimmy.toml`, and use
 Bukkit world names (`world`, `world_nether`, `world_the_end`, `all`) or dimension
@@ -78,19 +78,22 @@ server itself**:
 | Selection | Chunk-aligned `square` / `circle` shapes, `inside` / `outside`, all dimensions or one dimension |
 | Claim protection | Flan 1.11.x, Open Parties and Claims, FTB Chunks 1.18.x, ClaimChunk, Cadmus (1.x/2.x), GriefPrevention (Paper flat-file), force-loaded chunks (`chunks.dat`), optional `claims.json`; fail-closed; protected chunks block whole-region deletion |
 | Dry-run | Scan-only, byte-identical files verified, per-dimension and total machine-readable summary lines |
-| Confirmation | Warning prompt with filter/claims summary, `/trimmy confirm` within 60 seconds (configurable), `/trimmy cancel` |
-| Region engine | Zero location entries in region + POI + entity files, delete external `.mcc`, remove whole regions when all 1024 positions qualify, skip unreadable regions |
+| Confirmation | Warning prompt with filter/claims summary, `/trimmy confirm` within 60 seconds (configurable), `/trimmy cancel` (also stops a running job safely) |
+| Region engine | Zero location entries in region + POI + entity files, delete external `.mcc`, remove whole regions when all 1024 positions qualify, skip unreadable regions; buffered chunk reads, region-level shape short-circuit, no NBT read for unbounded unclaimed scans |
+| Backup | Optional `backupCommand` hook runs before every real trim; a failing hook aborts the trim before anything is deleted; `/trimmy backup` runs it on demand |
+| Scheduling | Optional `[schedule]` automatic trims: interval, warning lead time, dry-run default, player-count guard, dimension list |
+| Reports | Timestamped JSON report per run with per-dimension deleted/kept/claimed/skipped counters, skipped-dimension reasons and reclaimable bytes |
 | Server safety | Single worker thread, one trim at a time, region cache eviction on the server thread after a real trim (mod lanes); Paper/Spigot plugin recommends immediate restart |
-| Operations | `/trimmy status`, `/trimmy reload`, JSON config, structured console markers (`TRIMMY_STATUS`, `TRIMMY_CLAIMS`, `TRIMMY_SCAN`, `TRIMMY_SCAN_TOTAL`, `TRIMMY_RESULT`) |
+| Operations | `/trimmy status`, `/trimmy reload`, TOML config, structured console markers (`TRIMMY_STATUS`, `TRIMMY_CLAIMS`, `TRIMMY_SCAN`, `TRIMMY_SCAN_TOTAL`, `TRIMMY_RESULT`, `TRIMMY_WARNINGS`, `TRIMMY_REPORT`) |
 
 ## Quick start
 
 1. Pick the jar matching your server's Minecraft version and loader from
    [GitHub Releases](https://github.com/Vonix-Network/trimmy/releases/latest)
-   (e.g. `trimmy-1.18.2-forge-1.5.0.jar` for Claws of Berk or
-   `trimmy-1.21.1-neoforge-1.5.0.jar` for the Vonix NeoForge 1.21.1 servers).
+   (e.g. `trimmy-1.18.2-forge-1.6.0.jar` for Claws of Berk or
+   `trimmy-1.21.1-neoforge-1.6.0.jar` for the Vonix NeoForge 1.21.1 servers).
 2. Drop it into the server's `mods/` folder (Fabric servers also need Fabric API).
-   For Paper/Spigot, place `trimmy-paper-1.5.0.jar` in `plugins/` instead.
+   For Paper/Spigot, place `trimmy-paper-1.6.0.jar` in `plugins/` instead.
 3. Restart the server. Trimmy creates `config/trimmy.toml` (mods) or
    `plugins/Trimmy/trimmy.toml` (Paper) with safe defaults.
 4. From the server console (no leading slash), flush and scan:
@@ -153,7 +156,8 @@ before a real trim. Details and schemas:
 | `/trimmy status` | Show world count, configured threshold, and per-world claim provider counts |
 | `/trimmy trim <dimension\|all> <shape> <cx> <cz> <rx> <rz> [outside\|inside] [unclaimed] [ticks\|inhabited=N] [dry-run]` | Scan or trim chunks |
 | `/trimmy confirm` | Execute the pending real trim (within timeout) |
-| `/trimmy cancel` | Clear the pending trim |
+| `/trimmy cancel` | Clear the pending trim and safely stop a running job |
+| `/trimmy backup` | Run the configured backup hook on demand |
 | `/trimmy reload` | Reload `config/trimmy.toml` |
 
 All commands require operator permission (level 4; NeoForge 26.1.2 uses the new
@@ -184,6 +188,30 @@ allowedDimensions = []
 
 # Keep false so unknown dimensions are skipped (fail closed).
 allowUnknownDimensions = false
+
+# Backup command run before every real trim and via /trimmy backup.
+backupCommand = ""
+backupTimeoutSeconds = 600
+
+# Write a JSON report after every dry-run and real trim.
+exportReports = true
+
+# Scheduled automatic trims (dry-run by default).
+[schedule]
+enabled = false
+intervalMinutes = 1440
+warningMinutes = 5
+mode = "inhabited"
+inhabitedTimeTicks = 6000
+shape = "square"
+centerX = 0.0
+centerZ = 0.0
+radiusX = 0.0
+radiusZ = 0.0
+side = "outside"
+dryRun = true
+maxOnlinePlayers = 0
+dimensions = []
 ```
 
 - `inhabitedTimeTicks` — default inclusive maximum inhabited time (ticks, `0..`).
@@ -193,6 +221,11 @@ allowUnknownDimensions = false
 - `allowedDimensions` — dimension ids explicitly permitted to be trimmed.
 - `allowUnknownDimensions` — when `false` (default), dimensions Trimmy cannot
   classify are skipped.
+- `backupCommand` / `backupTimeoutSeconds` — pre-trim backup hook. A failing hook
+  aborts the trim before anything is deleted.
+- `exportReports` — write a JSON report per run (default `true`).
+- `[schedule]` — automatic trims; disabled and dry-run by default, with a
+  player-count guard and a warning announcement before each run.
 
 **Dimension exclusion is on by default.** Compact machines, pocket dimensions and
 per-player worlds are skipped automatically even when they are not in
@@ -215,7 +248,7 @@ Full documentation lives in [`docs/`](docs/INDEX.md):
 | [Safety & Operations](docs/SAFETY.md) | Backup/dry-run/confirm workflow, `save-off`, spawn area caveat, rollback, limits |
 | [Architecture](docs/ARCHITECTURE.md) | Multi-lane layout, loader glue, execution flow, threading, region engine, counters |
 | [Compatibility](docs/COMPATIBILITY.md) | Full 14-lane matrix, tested stack, claim mod versions, world format |
-| [Testing](docs/TESTING.md) | Test strategy, 83-test inventory, 14-lane CI matrix, live server protocol |
+| [Testing](docs/TESTING.md) | Test strategy, 113-test inventory, 14-lane CI matrix, live server protocol |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common errors, skipped regions, claim aborts, spawn regen, diagnostics |
 | [Development](docs/DEVELOPMENT.md) | Lane generator, toolchains, clean-room policy, adding loaders/versions, release checklist |
 | [Roadmap](docs/ROADMAP.md) | Completed lane matrix and future claim-provider/feature work |

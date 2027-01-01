@@ -12,14 +12,17 @@ accounting, and extension points.
 trimmy/
 ├── shared/
 │   ├── main/java/network/vonix/trimmy/    canonical loader-neutral core
-│   │   ├── TrimmyCore.java                runtime state (config + RegionCacheHandler)
+│   │   ├── TrimmyCore.java                runtime state (config dir + RegionCacheHandler)
 │   │   ├── TrimmyConfig.java              config/trimmy.toml (TOML parser)
+│   │   ├── TrimmyLog.java                 slf4j/java.util.logging facade
+│   │   ├── BackupRunner.java              pre-trim backup hook (fail-closed)
 │   │   ├── data/                          Json, Toml, NbtReader, NbtValue
 │   │   ├── region/                        RegionFileReader, RegionHeader
 │   │   ├── dimension/                     DimensionPolicy, DimensionSelection
-│   │   ├── trim/                          TrimJob, shapes, filters, claim readers
-│   │   └── platform/RegionCacheHandler.java
-│   └── test/java/network/vonix/trimmy/    shared 83-test suite
+│   │   ├── trim/                          TrimJob, shapes, filters, claim readers,
+│   │   │                                  TrimSchedule, TrimReport
+│   │   └── platform/                      RegionCacheHandler, TrimmyTicker
+│   └── test/java/network/vonix/trimmy/    shared 113-test suite
 ├── scripts/
 │   ├── generate-lanes.py                  generates every mod lane from shared/ + templates
 │   ├── generate-paper.py                  generates the Paper/Spigot lane from shared/
@@ -70,9 +73,13 @@ metadata (`environment: server` / `displayTest = "IGNORE_SERVER_VERSION"`).
 | `dimension/DimensionSelection` | Collects allowed and skipped dimensions with their reasons |
 | `data/NbtReader`/`NbtValue` | Original NBT reader: streaming root-long + full tree |
 | `region/RegionFileReader`/`RegionHeader` | Original region header/chunk reader/validator |
-| `trim/TrimJob` | Region-level trim and dry-run engine |
-| `trim/TrimShapes` | Chunk-aligned `square`/`circle` selections |
-| `trim/InhabitedTimeFilter`/`TrimOptions`/`TrimResult` | Filter, command token parser, counters |
+| `trim/TrimJob` | Region-level trim and dry-run engine (cancel flag, aggregated warnings, region-level shape short-circuit, no-NBT fast path) |
+| `trim/TrimShapes` | Chunk-aligned `square`/`circle` selections with region-level bounding helpers |
+| `trim/InhabitedTimeFilter`/`TrimOptions`/`TrimResult` | Filter, command token parser, counters (cancelled flag + aggregated warnings) |
+| `trim/TrimSchedule` | Pure scheduler state machine (interval, warning lead, player guard, retry) |
+| `trim/TrimReport` | Per-dimension JSON report builder/writer |
+| `BackupRunner` | Runs `backupCommand` with a timeout and captured output; failure aborts the trim |
+| `platform/TrimmyTicker` | One-second daemon ticker that drives the scheduler on the server thread |
 | `trim/ClaimIndex` + mod providers (`FlanClaims`, `OpenPartiesClaims`, `FtbChunksClaims`, `ClaimChunkClaims`, `CadmusClaims`, `ForcedChunksClaims`) + `GriefPreventionClaims` + `SnbtParser` | Fail-closed claim and force-load protection |
 
 ## Component view

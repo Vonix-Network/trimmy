@@ -413,4 +413,178 @@ public class TrimJobTest {
         assertTrue(hasChunk(region, 1, 0));
         assertFalse(hasChunk(region, 2, 0));
     }
+
+    // ---------------------------------------------------------------- cancellation
+
+    @Test
+    public void cancelStopsBetweenRegionsAndKeepsCompletedWork() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        // Chunk slot 1 is outside a one-chunk (0,0) shape, so it is eligible in outside mode.
+        final Path first = TestWorlds.writeRegion(regionDir, 0, 0, new TestWorlds.Entry(1, 10));
+        final Path second = TestWorlds.writeRegion(regionDir, 1, 0, new TestWorlds.Entry(1, 10));
+        final Path third = TestWorlds.writeRegion(regionDir, 2, 0, new TestWorlds.Entry(1, 10));
+
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), false,
+                new InhabitedTimeFilter(6000), ClaimIndex.EMPTY, false);
+        final TrimResult result = job.run((done, total) -> {
+            if (done == 1) {
+                job.cancel();
+            }
+        });
+
+        assertTrue("cancel must be reported", result.isCancelled());
+        assertEquals("only the first region may be processed", 1, result.getRegionsScanned());
+        assertEquals(1L, result.getChunksDeleted());
+        assertFalse("first region was processed", hasChunk(first, 1, 0));
+        assertTrue("second region untouched", hasChunk(second, 1, 0));
+        assertTrue("third region untouched", hasChunk(third, 1, 0));
+    }
+
+    @Test
+    public void cancelBeforeTheFirstRegionDeletesNothing() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        final Path region = TestWorlds.writeRegion(regionDir, 0, 0, new TestWorlds.Entry(0, 10));
+        final byte[] before = Files.readAllBytes(region);
+
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), false,
+                new InhabitedTimeFilter(6000), ClaimIndex.EMPTY, false);
+        job.cancel();
+        final TrimResult result = job.run(null);
+
+        assertTrue(result.isCancelled());
+        assertEquals(0L, result.getChunksDeleted());
+        assertEquals(0, result.getRegionsScanned());
+        assertArrayEquals(before, Files.readAllBytes(region));
+    }
+
+    // -------------------------------------------------- empty / short region handling
+
+    @Test
+    public void shortRegionFileIsSkippedWithoutRetryDelay() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        Files.createDirectories(regionDir);
+        Files.write(regionDir.resolve("r.0.0.mca"), new byte[]{1, 2, 3, 4});
+
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), false,
+                new InhabitedTimeFilter(6000), ClaimIndex.EMPTY, true);
+        final long start = System.currentTimeMillis();
+        final TrimResult result = job.run(null);
+        final long elapsed = System.currentTimeMillis() - start;
+
+        assertEquals(1, result.getSkippedRegions());
+        assertEquals(0, result.getRegionsScanned());
+        assertEquals(1, result.getWarningCount());
+        assertTrue(result.getWarnings().toString(),
+                result.getWarnings().get(0).contains("empty or shorter than a region header"));
+        assertTrue("short regions must not go through the 2.5s retry loop (took " + elapsed + "ms)",
+                elapsed < 2_000L);
+    }
+
+    @Test
+    public void manyShortRegionsAggregateIntoOneWarning() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        Files.createDirectories(regionDir);
+        for (int x = 0; x < 5; ++x) {
+            Files.write(regionDir.resolve("r." + x + ".0.mca"), new byte[0]);
+        }
+        TestWorlds.writeRegion(regionDir, 9, 9, new TestWorlds.Entry(0, 10));
+
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), false,
+                new InhabitedTimeFilter(6000), ClaimIndex.EMPTY, true);
+        final TrimResult result = job.run(null);
+
+        assertEquals(5, result.getSkippedRegions());
+        assertEquals(5, result.getWarningCount());
+        assertEquals("five identical cause-only warnings collapse into one entry",
+                1, result.getWarnings().size());
+        assertTrue(result.getWarnings().get(0), result.getWarnings().get(0).contains("(x5)"));
+        assertEquals(1, result.getRegionsScanned());
+    }
+
+    // -------------------------------------------------- region-level shape short-circuit
+
+    @Test
+    public void insideTrimNeverOpensRegionsOutsideTheShape() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        final Path near = TestWorlds.writeRegion(regionDir, 0, 0, new TestWorlds.Entry(0, 10));
+        final Path far = TestWorlds.writeRegion(regionDir, 5, 5, new TestWorlds.Entry(0, 10));
+        final byte[] farBefore = Files.readAllBytes(far);
+
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), true,
+                new InhabitedTimeFilter(6000), ClaimIndex.EMPTY, false);
+        final TrimResult result = job.run(null);
+
+        assertEquals(1, result.getRegionsScanned());
+        assertEquals(1L, result.getChunksDeleted());
+        assertFalse(hasChunk(near, 0, 0));
+        assertArrayEquals("far region must not even be opened", farBefore, Files.readAllBytes(far));
+    }
+
+    @Test
+    public void outsideTrimDeletesChunksInRegionsThatCannotIntersectTheShape() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        final Path near = TestWorlds.writeRegion(regionDir, 0, 0, new TestWorlds.Entry(0, 10));
+        final Path far = TestWorlds.writeRegion(regionDir, 5, 5, new TestWorlds.Entry(0, 10));
+
+        // outside + a one-chunk shape at origin: the far region cannot intersect the shape,
+        // so every chunk in it is a candidate and must be deleted.
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), false,
+                new InhabitedTimeFilter(6000), ClaimIndex.EMPTY, false);
+        final TrimResult result = job.run(null);
+
+        assertEquals("only the far region's chunk qualifies", 1L, result.getChunksDeleted());
+        // The far region is entirely empty except one eligible chunk, so it is removed as a
+        // whole region (all 1024 positions are candidates).
+        assertFalse("far region file must be deleted", Files.exists(far));
+        // The near region keeps its single in-shape chunk.
+        assertTrue(hasChunk(near, 0, 0));
+    }
+
+    @Test
+    public void unboundedUnclaimedNeedsNoInhabitedTimeRead() throws IOException {
+        final Path world = newWorld();
+        final Path regionDir = world.resolve("region");
+        // A structurally valid region whose chunk payload is garbage: reading InhabitedTime
+        // would throw, but unbounded unclaimed mode must not need it at all.
+        final Path region = regionDir.resolve("r.0.0.mca");
+        writeCorruptPayloadRegion(region);
+
+        final TrimJob job = new TrimJob(regionDir, null, null, shape(0, 0, 0), false,
+                null, ClaimIndex.EMPTY, false, true);
+        final TrimResult result = job.run(null);
+
+        assertEquals(0, result.getSkippedRegions());
+        assertEquals(1L, result.getChunksDeleted());
+        assertFalse(hasChunk(region, 1, 0));
+    }
+
+    /** Writes a region with one chunk (slot 1, i.e. chunk 1,0) whose NBT cannot be decompressed. */
+    private static void writeCorruptPayloadRegion(final Path regionFile) throws IOException {
+        Files.createDirectories(regionFile.getParent());
+        final byte[] header = new byte[8192];
+        final int payloadLength = 1 + 32;
+        final byte[] sector = new byte[4096];
+        java.nio.ByteBuffer.wrap(sector).putInt(payloadLength).put((byte) 2);
+        for (int i = 0; i < 32; ++i) {
+            sector[5 + i] = (byte) 0xFF;
+        }
+        headerPutInt(header, 4, (2 << 8) | 1);
+        final byte[] file = new byte[8192 + 4096];
+        System.arraycopy(header, 0, file, 0, 8192);
+        System.arraycopy(sector, 0, file, 8192, 4096);
+        Files.write(regionFile, file);
+    }
+
+    private static void headerPutInt(final byte[] header, final int offset, final int value) {
+        header[offset] = (byte) (value >>> 24);
+        header[offset + 1] = (byte) (value >>> 16);
+        header[offset + 2] = (byte) (value >>> 8);
+        header[offset + 3] = (byte) value;
+    }
 }

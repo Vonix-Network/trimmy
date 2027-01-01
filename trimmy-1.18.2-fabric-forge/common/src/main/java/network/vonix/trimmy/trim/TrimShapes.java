@@ -49,6 +49,18 @@ public final class TrimShapes {
         public boolean isBounding(final double x, final double z) {
             return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
         }
+
+        @Override
+        public boolean mayIntersectBox(final double rMinX, final double rMinZ,
+                                       final double rMaxX, final double rMaxZ) {
+            return rMinX <= maxX && rMaxX >= minX && rMinZ <= maxZ && rMaxZ >= minZ;
+        }
+
+        @Override
+        public boolean containsBox(final double rMinX, final double rMinZ,
+                                   final double rMaxX, final double rMaxZ) {
+            return rMinX >= minX && rMaxX <= maxX && rMinZ >= minZ && rMaxZ <= maxZ;
+        }
     }
 
     public static final class Circle implements TrimShape {
@@ -72,6 +84,14 @@ public final class TrimShapes {
             final double dx = (x - centerX) / radiusX;
             final double dz = (z - centerZ) / radiusZ;
             return dx * dx + dz * dz <= 1.0D;
+        }
+
+        @Override
+        public boolean mayIntersectBox(final double rMinX, final double rMinZ,
+                                       final double rMaxX, final double rMaxZ) {
+            // Conservative: overlap of the circle's bounding box with the region box.
+            return rMinX <= centerX + radiusX && rMaxX >= centerX - radiusX
+                    && rMinZ <= centerZ + radiusZ && rMaxZ >= centerZ - radiusZ;
         }
     }
 }

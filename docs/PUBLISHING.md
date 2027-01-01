@@ -3,27 +3,27 @@
 Operational checklist for publishing Trimmy releases. The same CI-built, SHA-verified
 lane jars must be used everywhere; never upload a locally rebuilt jar.
 
-## Release artifact matrix (1.5.0)
+## Release artifact matrix (1.6.0)
 
 Nine lane jars are produced per release (CI workflow `Build and Test Trimmy`; tag
 workflow `Release Trimmy` attaches all fourteen + `SHA256SUMS`):
 
 | Asset | MC | Loader | Depends on |
 | --- | --- | --- | --- |
-| `trimmy-1.16.5-fabric-1.5.0.jar` | 1.16.5 | Fabric | Fabric API |
-| `trimmy-1.16.5-forge-1.5.0.jar` | 1.16.5 | Forge | — |
-| `trimmy-1.17.1-fabric-1.5.0.jar` | 1.17.1 | Fabric | Fabric API |
-| `trimmy-1.17.1-forge-1.5.0.jar` | 1.17.1 | Forge | — |
-| `trimmy-1.18.2-fabric-1.5.0.jar` | 1.18.2 | Fabric | Fabric API |
-| `trimmy-1.18.2-forge-1.5.0.jar` | 1.18.2 | Forge | — |
-| `trimmy-1.19.2-fabric-1.5.0.jar` | 1.19.2 | Fabric | Fabric API |
-| `trimmy-1.19.2-forge-1.5.0.jar` | 1.19.2 | Forge | — |
-| `trimmy-1.20.1-fabric-1.5.0.jar` | 1.20.1 | Fabric | Fabric API |
-| `trimmy-1.20.1-forge-1.5.0.jar` | 1.20.1 | Forge | — |
-| `trimmy-1.21.1-fabric-1.5.0.jar` | 1.21.1 | Fabric | Fabric API |
-| `trimmy-1.21.1-neoforge-1.5.0.jar` | 1.21.1 | NeoForge | — |
-| `trimmy-26.1.2-neoforge-1.5.0.jar` | 26.1.2 | NeoForge | — |
-| `trimmy-paper-1.5.0.jar` | 1.18.2–1.21.x | Paper/Spigot plugin (Bukkit) | — (optional GriefPrevention / `claims.json`) |
+| `trimmy-1.16.5-fabric-1.6.0.jar` | 1.16.5 | Fabric | Fabric API |
+| `trimmy-1.16.5-forge-1.6.0.jar` | 1.16.5 | Forge | — |
+| `trimmy-1.17.1-fabric-1.6.0.jar` | 1.17.1 | Fabric | Fabric API |
+| `trimmy-1.17.1-forge-1.6.0.jar` | 1.17.1 | Forge | — |
+| `trimmy-1.18.2-fabric-1.6.0.jar` | 1.18.2 | Fabric | Fabric API |
+| `trimmy-1.18.2-forge-1.6.0.jar` | 1.18.2 | Forge | — |
+| `trimmy-1.19.2-fabric-1.6.0.jar` | 1.19.2 | Fabric | Fabric API |
+| `trimmy-1.19.2-forge-1.6.0.jar` | 1.19.2 | Forge | — |
+| `trimmy-1.20.1-fabric-1.6.0.jar` | 1.20.1 | Fabric | Fabric API |
+| `trimmy-1.20.1-forge-1.6.0.jar` | 1.20.1 | Forge | — |
+| `trimmy-1.21.1-fabric-1.6.0.jar` | 1.21.1 | Fabric | Fabric API |
+| `trimmy-1.21.1-neoforge-1.6.0.jar` | 1.21.1 | NeoForge | — |
+| `trimmy-26.1.2-neoforge-1.6.0.jar` | 26.1.2 | NeoForge | — |
+| `trimmy-paper-1.6.0.jar` | 1.18.2–1.21.x | Paper/Spigot plugin (Bukkit) | — (optional GriefPrevention / `claims.json`) |
 
 ## Build and verify via GitHub Actions
 

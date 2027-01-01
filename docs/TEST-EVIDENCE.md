@@ -1,14 +1,13 @@
-# Test evidence — Trimmy 1.5.0 (14-lane matrix)
+# Test evidence — Trimmy 1.6.0 (14-lane matrix)
 
-> Historical records for earlier releases are kept below in the "Earlier releases"
-> sections; the current release is 1.5.0.
+> Historical records for earlier releases are kept below; the current release is 1.6.0.
 
 ## Automated tests (GitHub Actions)
 
 Workflows: `.github/workflows/build.yml` (14-lane matrix on every push/PR) and
 `.github/workflows/release.yml` (tag-triggered 14-asset release).
 
-All **fourteen lanes** build and pass **83 unit tests** each (the shared suite under
+All **fourteen lanes** build and pass **113 unit tests** each (the shared suite under
 `shared/test/java/network/vonix/trimmy/`, JUnit 4.13.2):
 
 | MC | Loader | JDK | Lane directory | Result |
@@ -26,19 +25,43 @@ All **fourteen lanes** build and pass **83 unit tests** each (the shared suite u
 | 1.21.1 | Fabric | 21 | `trimmy-1.21.1-fabric-neoforge` | PASS |
 | 1.21.1 | NeoForge | 21 | `trimmy-1.21.1-fabric-neoforge` | PASS |
 | 26.1.2 | NeoForge | 25 | `trimmy-26.1.2-neoforge` | PASS |
-| Paper/Spigot | Plugin | 17 | `trimmy-paper` | PASS (`trimmy-paper-1.5.0.jar`) |
+| Paper/Spigot | Plugin | 17 | `trimmy-paper` | PASS (`trimmy-paper-1.6.0.jar`) |
 
-Each lane uploads its release jar (`trimmy-<mc>-<loader>-1.5.0.jar`; paper lane
-`trimmy-paper-1.5.0.jar`); verified metadata: Forge/NeoForge `license="MIT"`, `version="1.5.0"`,
+Each lane uploads its release jar (`trimmy-<mc>-<loader>-1.6.0.jar`; paper lane
+`trimmy-paper-1.6.0.jar`); verified metadata: Forge/NeoForge `license="MIT"`, `version="1.6.0"`,
 `displayTest="IGNORE_SERVER_VERSION"`; Fabric `"id":"trimmy"`,
-`"version":"1.5.0"`, `"license":"MIT"`, `"environment":"server"`. No nested `.jar`
+`"version":"1.6.0"`, `"license":"MIT"`, `"environment":"server"`. No nested `.jar`
 entries in any lane.
 
-### Unit test inventory (83 tests per lane)
+### Unit test inventory (113 tests per lane)
 
-50 pre-existing tests (unchanged from 1.4.0) plus 33 new ones:
+83 pre-existing tests (unchanged from 1.5.0) plus 30 new ones:
 
-- `DimensionPolicyTest` (new): the three vanilla dimensions are trimmable; a
+- `TrimScheduleTest` (new, 9): disabled schedule never runs; re-enabling never fires
+  immediately; the first run is one full interval after arming; the warning fires
+  exactly once inside the configured window (and never with a zero window); the
+  player guard posts the run by five minutes and retries; the guard allows up to
+  `maxOnlinePlayers`; a running job holds the pending run; `reset` restarts the
+  interval.
+- `TrimReportTest` (new, 3): per-dimension and total counters in the JSON; skipped
+  dimensions carry `denied_by_config` / `personal_dimension`; warning text is JSON
+  escaped; one timestamped file is written per run.
+- `BackupRunnerTest` (new, 7): an empty hook is refused without running; a zero exit
+  reports success; a non-zero exit reports failure with the code; hook output is
+  captured; the hook really executes on the host (writes a file); a timed-out hook is
+  killed, returns promptly and reports `timed out`; the summary is never null.
+- `TrimmyConfigTest` (+4): the `[schedule]` table parses with clamping
+  (interval ≥ 15 min, warning 0..60, radii ≥ 0); an invalid schedule mode/shape/side
+  **disables the schedule** without breaking manual trims; backup/report settings
+  round-trip; a broken config also disables the schedule.
+- `TrimJobTest` (+7): cancel between regions keeps completed work and leaves later
+  regions untouched; cancel before the first region deletes nothing; a short/empty
+  region file is skipped **without the 2.5 s retry loop**; five empty regions
+  aggregate into **one** warning entry (`(x5)`); an `inside` trim never opens
+  regions outside the shape; an `outside` trim still deletes every chunk in a
+  non-intersecting region; unbounded unclaimed mode needs **no InhabitedTime read**
+  (a corrupt payload is still deleted).
+- `DimensionPolicyTest`: the three vanilla dimensions are trimmable; a
   denied dimension is refused; the denylist matches with or without a namespace
   and ignores dashes/underscores; **an explicit allow entry cannot override
   personal-dimension detection**; an allowed dimension overrides the unknown
@@ -95,6 +118,47 @@ entries in any lane.
   layouts, negative chunk coords, missing empty, malformed fails closed.
 - `GriefPreventionClaimsTest` (2): `ClaimData/*.yml` boundaries, quoted keys,
   negative coords, world filtering, missing dir empty, malformed fails closed.
+
+## Performance evidence (1.6.0)
+
+Measured with `BenchmarkProbe` against the compiled shared core on this host (synthetic
+region files, JDK 17, wall clock including file I/O):
+
+| Scenario | Before 1.6.0 | 1.6.0 |
+| --- | --- | --- |
+| 200 empty/short region files | 200 × 2.5 s retry loop ≈ **500 s** (10 attempts × 250 ms each) + 200 log lines | **46 ms**, 1 aggregated warning `(x200)` |
+| Inhabited scan, 8 regions × 128 chunks (1,024 chunks, decompress + NBT) | ~same (unchanged path) | **65 ms** |
+| Unbounded unclaimed scan, same 1,024 chunks | decompressed every chunk (~65 ms) | **14 ms** (no NBT read) — **4.6× faster** |
+| `inside` trim, 8 regions fully outside the shape | opened and scanned all 8 regions | **0 regions opened**, 0 ms |
+
+Reproduce: `javac -d classes -cp classes BenchmarkProbe.java && java -cp classes BenchmarkProbe`
+(probe kept with the release test harness notes).
+
+Additional performance tests asserted in the suite:
+
+- `shortRegionFileIsSkippedWithoutRetryDelay` — a 4-byte region file is skipped in
+  **under 2 s** (the old path took 2.5 s for one file) and the warning is aggregated.
+- `manyShortRegionsAggregateIntoOneWarning` — five empty regions produce one entry
+  with `(x5)`.
+- `insideTrimNeverOpensRegionsOutsideTheShape` — the far region file is
+  byte-identical (never opened).
+- `unboundedUnclaimedNeedsNoInhabitedTimeRead` — a region whose chunk payload cannot
+  be decompressed is still deleted in unbounded unclaimed mode, proving the scan does
+  not read NBT.
+
+## Cancellation / backup / report / schedule evidence (1.6.0)
+
+- `cancelStopsBetweenRegionsAndKeepsCompletedWork` — cancel after region 1 leaves
+  region 1's deletion applied, regions 2 and 3 byte-identical, and
+  `result.isCancelled()` true.
+- `cancelBeforeTheFirstRegionDeletesNothing` — region bytes unchanged, 0 deletions.
+- `BackupRunnerTest` — a real host command runs and writes a file; exit 3 reports
+  failure; `sleep 30` with a 1 s budget is killed, reports `timed out` and returns in
+  under 10 s. The trim path only proceeds when the hook exits 0.
+- `TrimReportTest` — the JSON contains per-dimension counters, totals, skipped
+  dimensions with reasons, and escaped warning text; one timestamped file per run.
+- `TrimScheduleTest` — 9 scenarios covering arming, warning window, guard retry,
+  busy-worker hold and disable/re-enable behaviour.
 
 ## Dimension exclusion proof (1.5.0)
 

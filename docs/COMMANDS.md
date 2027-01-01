@@ -17,6 +17,7 @@ On the Paper/Spigot plugin, `<dimension>` is a Bukkit world name (`world`,
 /trimmy trim <dimension|all> <shape> <centerX> <centerZ> <radiusX> <radiusZ> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run]
 /trimmy confirm
 /trimmy cancel
+/trimmy backup
 /trimmy reload
 ```
 
@@ -31,7 +32,7 @@ On the Paper/Spigot plugin, `<dimension>` is a Bukkit world name (`world`,
 Prints a one-line usage summary with the running version:
 
 ```text
-[Trimmy] Trimmy 1.0.0 — /trimmy status | trim <dimension|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload
+[Trimmy] Trimmy 1.6.0 — /trimmy status | trim <dimension|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run] | confirm | cancel | backup | reload
 ```
 
 ---
@@ -240,15 +241,37 @@ Executes the pending real trim if it has not expired. Errors:
 
 ## `/trimmy cancel`
 
-Clears any pending trim (`Pending trim cancelled.`). Does not interrupt a trim
-already running.
+Clears any pending trim **and safely stops a running job**:
+
+```text
+[Trimmy] Pending trim cancelled. The running trim will stop after the region currently being processed; everything already deleted stays deleted.
+```
+
+or, when nothing is running, `Pending trim cancelled.` The running job checks the
+cancel request between region files; a region is always applied atomically, so a
+cancelled trim leaves every processed region consistent and every unprocessed region
+untouched. The partial counts are reported and the JSON report is flagged
+`"cancelled": true`.
+
+## `/trimmy backup`
+
+Runs the configured `backupCommand` immediately (same fail-closed hook used before a
+real trim) and reports the outcome:
+
+```text
+[Trimmy] Running backup hook (timeout 600s); Trimmy jobs queue behind it...
+[Trimmy] Backup hook: backup command completed
+```
+
+Without a configured hook: `No backup hook configured. Set backupCommand in
+trimmy.toml and run /trimmy reload.`
 
 ## `/trimmy reload`
 
 Reloads `config/trimmy.toml` from disk (mod lanes) or `plugins/Trimmy/trimmy.toml` (Paper plugin) and prints the effective configuration:
 
 ```text
-[Trimmy] Configuration reloaded: inhabitedTimeTicks=6000 confirmTimeoutSeconds=60 deniedDimensions=0 allowedDimensions=0 allowUnknownDimensions=false
+[Trimmy] Configuration reloaded: inhabitedTimeTicks=6000 confirmTimeoutSeconds=60 deniedDimensions=0 allowedDimensions=0 allowUnknownDimensions=false backupCommand=none exportReports=true schedule=disabled
 ```
 
 Invalid/missing values fall back to defaults with a warning in the server log; see
@@ -304,6 +327,42 @@ TRIMMY_SKIPPED_DIMENSIONS count=<n> skipped=<summary>
 ```
 
 `summary` is a comma-separated list of the reason labels that occurred.
+
+### `TRIMMY_WARNINGS` / `TRIMMY_WARNING`
+
+Scan warnings are aggregated per dimension: identical messages collapse into one
+entry with an occurrence count, and at most 12 distinct messages are kept (the rest
+go into a single `further warnings suppressed (xN)` bucket).
+
+```text
+TRIMMY_WARNINGS world=<dimension> count=<occurrences> skipped_regions=<n>
+TRIMMY_WARNING world=<dimension> message=<text>
+```
+
+The most common entry is `region file is empty or shorter than a region header;
+skipped (x137)`. Empty/short files are detected by size before opening and never go
+through the 2.5 s open-retry loop.
+
+### `TRIMMY_REPORT`
+
+```text
+TRIMMY_REPORT path=<absolute path to the JSON report>
+```
+
+or `TRIMMY_REPORT error=<reason>` when the report could not be written (the trim
+result itself is unaffected).
+
+### Scheduled-run messages
+
+Announced in chat and the server log:
+
+```text
+[Trimmy] Scheduled trim starts in about 5 minute(s) (dry-run). It only runs while at most 0 player(s) are online.
+[Trimmy] Scheduled trim starting: 3 dimension(s) (dry-run, mode=inhabited). 2 skipped (denied_by_config, personal_dimension)
+```
+
+A postponed run logs `Scheduled trim postponed (<n> players online (allowed: <m>));
+retrying at the next check` to the server log only.
 
 ### `TRIMMY_CLAIMS`
 

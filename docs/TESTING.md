@@ -1,6 +1,6 @@
 # Testing
 
-Trimmy is tested at three levels: the shared 83-test unit suite on every lane,
+Trimmy is tested at three levels: the shared 113-test unit suite on every lane,
 GitHub Actions building/testing all fourteen Minecraft/loader lanes, and a live dedicated
 Forge 1.18.2 server smoke test on a synthetic world containing all four claim
 provider formats. Recorded evidence for the current release is in
@@ -32,7 +32,7 @@ Fourteen matrix cells:
 
 Also add the `trimmy-paper` lane (Gradle `test build`).
 
-- **83 unit tests** pass per lane (JUnit 4.13.2; shared source under
+- **113 unit tests** pass per lane (JUnit 4.13.2; shared source under
   `shared/test/java/network/vonix/trimmy/trim/`).
 - Each lane uploads its release jar (`trimmy-<mc>-<loader>-<version>.jar`) and test
   report; the build workflow fails if a lane fails or produces no jar.
@@ -125,7 +125,7 @@ To confirm there is no copied third-party code:
 - Check each built jar for nested jars and unexpected package prefixes:
 
 ```bash
-JAR=trimmy-1.18.2-forge-1.5.0.jar
+JAR=trimmy-1.18.2-forge-1.6.0.jar
 unzip -Z1 "$JAR" | grep -cE '\.jar$'                                   # expect 0
 unzip -Z1 "$JAR" | grep -E '^(org/popcraft|com/google|org/apache|org/slf4j)' # expect no matches
 ```
@@ -145,10 +145,10 @@ For each release:
 3. Inspect metadata inside each release jar:
 
 ```bash
-unzip -p trimmy-1.18.2-forge-1.5.0.jar META-INF/mods.toml | grep -E 'version|license|displayTest'
-unzip -p trimmy-1.21.1-neoforge-1.5.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
-unzip -p trimmy-26.1.2-neoforge-1.5.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
-unzip -p trimmy-1.18.2-fabric-1.5.0.jar fabric.mod.json | grep -E '"id"|"version"|"license"|"environment"'
+unzip -p trimmy-1.18.2-forge-1.6.0.jar META-INF/mods.toml | grep -E 'version|license|displayTest'
+unzip -p trimmy-1.21.1-neoforge-1.6.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
+unzip -p trimmy-26.1.2-neoforge-1.6.0.jar META-INF/neoforge.mods.toml | grep -E 'version|license|displayTest'
+unzip -p trimmy-1.18.2-fabric-1.6.0.jar fabric.mod.json | grep -E '"id"|"version"|"license"|"environment"'
 ```
 
 4. Confirm the tag commit equals the CI run head SHA.

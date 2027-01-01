@@ -9,9 +9,10 @@ import java.nio.file.Path;
  */
 public final class TrimmyCore {
     public static final String MOD_ID = "trimmy";
-    public static final String VERSION = "1.5.0";
+    public static final String VERSION = "1.6.0";
 
     private static TrimmyConfig config = new TrimmyConfig();
+    private static volatile Path configDirectory;
     private static volatile RegionCacheHandler regionCacheHandler = level -> {
     };
 
@@ -23,17 +24,22 @@ public final class TrimmyCore {
             regionCacheHandler = handler;
         }
         if (configDirectory != null) {
+            TrimmyCore.configDirectory = configDirectory;
             config = TrimmyConfig.load(configDirectory);
         }
     }
 
     public static synchronized void onServerStarting(final Path configDirectory) {
         if (configDirectory != null) {
+            TrimmyCore.configDirectory = configDirectory;
             config = TrimmyConfig.load(configDirectory);
         }
         config.reload();
-        TrimmyLog.info("Trimmy {} ready (threshold={} ticks, confirmTimeout={}s)",
-                VERSION, config.getInhabitedTimeTicks(), config.getConfirmTimeoutSeconds());
+        TrimmyLog.info("Trimmy {} ready (threshold={} ticks, confirmTimeout={}s, schedule={}, backup={})",
+                VERSION, config.getInhabitedTimeTicks(), config.getConfirmTimeoutSeconds(),
+                config.isScheduleEnabled() ? "enabled every " + config.getScheduleIntervalMinutes() + "min"
+                        : "disabled",
+                config.getBackupCommand().isEmpty() ? "no hook" : "configured");
     }
 
     public static synchronized void onServerStarting() {
@@ -42,6 +48,11 @@ public final class TrimmyCore {
 
     public static synchronized TrimmyConfig getConfig() {
         return config;
+    }
+
+    /** The directory holding trimmy.toml; reports are written next to it. */
+    public static Path getConfigDirectory() {
+        return configDirectory;
     }
 
     public static RegionCacheHandler getRegionCacheHandler() {

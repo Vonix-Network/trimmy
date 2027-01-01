@@ -172,6 +172,40 @@ If the target dimension is denied, the trim stops before any claim data is read,
 any region file is scanned and any confirmation is created. Nothing is deleted.
 Use a different dimension, or remove the dimension from `deniedDimensions`.
 
+## Scheduled trim does not run
+
+- Check `[schedule] enabled = true` and `/trimmy reload` reports `schedule=every ...`.
+- The first run is one full interval after the server started (or after the schedule
+  was enabled). With the default `intervalMinutes = 1440` that is 24 hours.
+- `maxOnlinePlayers` blocks the run while more players are online; the server log
+  shows `Scheduled trim postponed (N players online (allowed: M))` and retries every
+  five minutes.
+- An invalid `mode`, `shape` or `side` disables the schedule on purpose (fail closed);
+  the server log says which value was rejected.
+- A planned real run is refused without `backupCommand`: configure the hook or keep
+  `dryRun = true`.
+- A running trim/status/backup holds the run; it starts once the worker is free.
+
+## Backup hook fails / trim aborts
+
+`The backup hook did not succeed (...). Aborting the trim; nothing was deleted.`
+means the hook exited non-zero, timed out or could not start. Run `/trimmy backup`
+to reproduce it on demand, check the server log for the captured output, and confirm
+the command works from the server's working directory. Nothing was deleted.
+
+## `/trimmy cancel` did not stop immediately
+
+Cancel is safe by design: the current region finishes its atomic write, then the job
+stops and remaining regions are skipped. Chunks already deleted stay deleted; cancel
+is not an undo.
+
+## No report file / TRIMMY_REPORT error
+
+- Check `exportReports = true` and `/trimmy reload` reports `exportReports=true`.
+- Mod lanes write to `<config>/trimmy-reports/`; Paper writes to
+  `plugins/Trimmy/reports/`. Check the server process can create that directory.
+- `TRIMMY_REPORT error=...` states the cause; the trim result is not affected.
+
 ## Server lag/stall during trim
 
 - Trims run on a separate worker thread, but they perform heavy disk reads/writes

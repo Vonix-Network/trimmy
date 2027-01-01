@@ -2,6 +2,85 @@
 
 All notable changes to Trimmy are documented here. Versioning follows semver.
 
+## [1.6.0] — 2027-01-01
+
+Performance and operations release. The 1.5.0 scan reread every chunk through a small
+syscall per read, retried unopenable region files ten times at 250 ms each, logged one
+line per bad region, and had no way to stop a running trim, back up before deleting,
+run on a schedule, or export a report.
+
+### Performance
+
+- **Region scan read-ahead.** `RegionFileReader` now reads chunk headers and payloads
+  through a reusable 64 KiB window instead of a seek + small read per chunk. The
+  location table is still parsed and validated once per region, and reads are
+  byte-identical to before (same validation, same errors).
+- **Region-level shape short-circuit.** A region is a 512×512 block square; when the
+  selection shape cannot touch it (or fully contains it) every chunk shares one
+  answer. An `inside` trim now never opens regions outside the shape, and an `outside`
+  trim skips the per-chunk shape test for regions that cannot intersect it. New
+  `TrimShape.mayIntersectBox` / `containsBox` defaults keep custom shapes safe.
+- **Unbounded unclaimed scans no longer decompress chunks.** When no inhabited bound
+  applies there is nothing to read from the chunk NBT, so the scan skips
+  `readInhabitedTime` entirely. Measured 4.6× faster on a synthetic 1,024-chunk scan
+  (14 ms vs 65 ms).
+- **Empty/short region files are skipped immediately.** Files shorter than the 8 KiB
+  header are detected by size before opening; the 10 × 250 ms retry loop (2.5 s per
+  bad file) is now reserved for genuinely transient failures. 200 empty region files
+  scan in 46 ms with a single aggregated warning.
+- **Aggregated scan warnings.** Per-region `System.out.println` calls are gone; scan
+  warnings are collected on the result, deduplicated with occurrence counts
+  (`message (x5)`) and capped at 12 distinct messages, then reported once per
+  dimension as `TRIMMY_WARNINGS` / `TRIMMY_WARNING`.
+- `TrimJob` uses the already-known file size instead of statting each region twice,
+  and reuses the POI/entity header length for byte accounting.
+
+### Added
+
+- **Scheduled automatic trims** (`[schedule]` in `trimmy.toml`): interval, warning
+  lead time, mode (`inhabited`/`unclaimed`), threshold, shape/center/radius/side,
+  `dryRun` (default `true`), `maxOnlinePlayers` guard and an optional dimension list.
+  The first run is one full interval after the schedule is armed, so a restart never
+  triggers an immediate trim. The player guard postpones the run in 5-minute steps
+  until the server is quiet. A `WARN` announcement goes to chat/console ahead of the
+  run; a busy worker holds the run instead of overlapping. Scheduled real trims are
+  refused unless a `backupCommand` is configured.
+- **Pre-trim backup hook** (`backupCommand`, `backupTimeoutSeconds`): runs on the
+  server host before any real trim, with captured output in the server log. A failing,
+  missing or timed-out hook **aborts the trim before anything is deleted**
+  (fail-closed). New `/trimmy backup` runs the hook on demand.
+- **`/trimmy cancel` stops a running job safely.** It clears the pending trim and
+  requests a stop of the running job; the current region finishes (each region is
+  applied atomically) and remaining regions are skipped. Partial counts and the
+  cancelled flag are reported.
+- **Trim reports / exports.** Every dry-run and real trim writes a timestamped JSON
+  report under `trimmy-reports/` (mods: config directory; Paper: plugin data folder)
+  with per-dimension `chunks_deleted`, `kept_inhabited`, `skipped_claimed`,
+  `unclaimed_eligible`, `skipped_regions`, `estimated_bytes`, `reclaimable_bytes`,
+  warnings, the skipped dimensions with their policy reasons, the backup outcome and
+  run totals. `TRIMMY_REPORT path=...` is printed after each run.
+  `exportReports = false` disables the files.
+- 113 unit tests per lane (was 83): scheduler state machine, backup fail-closed
+  behaviour, report JSON, config schedule/clamping, cancellation, empty-region
+  aggregation and the region/unclaimed scan shortcuts.
+
+### Changed
+
+- Version bumped to 1.6.0 across all lanes.
+- `/trimmy reload` now reports backup, report and schedule settings too.
+- Scheduled-trim scheduling is driven by a shared one-second ticker
+  (`platform/TrimmyTicker`) started at server start on every loader; Paper uses a
+  Bukkit timer task. No loader-specific tick APIs are required.
+
+### Unchanged
+
+- Claim protection stays fail-closed: if any claim source cannot be read the trim
+  aborts and nothing is deleted.
+- Dimension exclusion, personal-dimension skipping, the `unclaimed` mode, the
+  dry-run/confirm workflow and one-dimension-at-a-time real trims are unchanged.
+- Dry-run and real trims share the same scan path, so a dry-run still predicts the
+  real result exactly.
+
 ## [1.5.0] — 2026-12-31
 
 Dimension exclusion and a TOML configuration. Trimmy 1.4.0 had no way to skip a

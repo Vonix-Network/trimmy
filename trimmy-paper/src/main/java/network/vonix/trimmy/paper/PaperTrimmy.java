@@ -1,6 +1,8 @@
 package network.vonix.trimmy.paper;
 
+import network.vonix.trimmy.BackupRunner;
 import network.vonix.trimmy.TrimmyConfig;
+import network.vonix.trimmy.TrimmyCore;
 import network.vonix.trimmy.dimension.DimensionPolicy;
 import network.vonix.trimmy.dimension.DimensionSelection;
 import network.vonix.trimmy.trim.*;
@@ -23,6 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Paper/Spigot runtime: same command grammar and TRIM* markers as the mod lanes. */
 public final class PaperTrimmy {
     private static final long PROGRESS_INTERVAL_MILLIS = 10_000L;
+    private static final long TICK_THROTTLE_MILLIS = 1_000L;
     private final JavaPlugin plugin;
     private final TrimmyConfig config;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -31,7 +34,11 @@ public final class PaperTrimmy {
         return thread;
     });
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private final AtomicBoolean cancelRequested = new AtomicBoolean(false);
     private volatile PendingTrim pending;
+    private volatile TrimJob activeJob;
+    private final TrimSchedule schedule = new TrimSchedule(System.currentTimeMillis());
+    private volatile long lastTickMillis = 0L;
 
     public PaperTrimmy(final JavaPlugin plugin, final TrimmyConfig config) {
         this.plugin = plugin;
@@ -60,7 +67,7 @@ public final class PaperTrimmy {
 
     public void execute(final CommandSender sender, final String[] args) {
         if (args.length == 0) {
-            send(sender, "Trimmy 1.5.0 — /trimmy status | trim <world|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload");
+            send(sender, "Trimmy " + TrimmyCore.VERSION + " — /trimmy status | trim <world|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run] | confirm | cancel | backup | reload");
             return;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -73,15 +80,24 @@ public final class PaperTrimmy {
                         + " confirmTimeoutSeconds=" + config.getConfirmTimeoutSeconds()
                         + " deniedDimensions=" + config.getDeniedDimensions().size()
                         + " allowedDimensions=" + config.getAllowedDimensions().size()
-                        + " allowUnknownDimensions=" + config.isAllowUnknownDimensions());
+                        + " allowUnknownDimensions=" + config.isAllowUnknownDimensions()
+                        + " backupCommand=" + (config.getBackupCommand().isEmpty() ? "none" : "set")
+                        + " exportReports=" + config.isExportReports()
+                        + " schedule=" + (config.isScheduleEnabled()
+                                ? "every " + config.getScheduleIntervalMinutes() + "min ("
+                                        + config.getScheduleMode() + ", "
+                                        + (config.isScheduleDryRun() ? "dry-run" : "REAL") + ")"
+                                : "disabled"));
                 if (config.isConfigBroken()) {
                     send(sender, "WARNING: the configuration could not be parsed ("
                             + config.getConfigError() + "). Every dimension is refused until the file is fixed.");
                 }
                 return;
             case "cancel":
-                pending = null;
-                send(sender, "Pending trim cancelled.");
+                cancel(sender);
+                return;
+            case "backup":
+                backup(sender);
                 return;
             case "confirm":
                 confirm(sender);
@@ -90,8 +106,163 @@ public final class PaperTrimmy {
                 trim(sender, args);
                 return;
             default:
-                send(sender, "Unknown subcommand. Use /trimmy status | trim | confirm | cancel | reload");
+                send(sender, "Unknown subcommand. Use /trimmy status | trim | confirm | cancel | backup | reload");
         }
+    }
+
+    private void cancel(final CommandSender sender) {
+        pending = null;
+        final TrimJob job = activeJob;
+        if (job != null || running.get()) {
+            cancelRequested.set(true);
+            if (job != null) {
+                job.cancel();
+            }
+            send(sender, "Pending trim cancelled. The running trim will stop after "
+                    + "the region currently being processed; everything already deleted stays deleted.");
+        } else {
+            cancelRequested.set(false);
+            send(sender, "Pending trim cancelled.");
+        }
+    }
+
+    private void backup(final CommandSender sender) {
+        final String command = config.getBackupCommand();
+        if (command.isEmpty()) {
+            send(sender, "No backup hook configured. Set backupCommand in the Trimmy config and run /trimmy reload.");
+            return;
+        }
+        final long timeout = config.getBackupTimeoutSeconds();
+        send(sender, "Running backup hook (timeout " + timeout + "s); Trimmy jobs queue behind it...");
+        worker.submit(() -> {
+            final BackupRunner.Result result = BackupRunner.run(command, timeout);
+            sendSync(sender, "Backup hook: " + result.summary());
+            if (!result.success && !result.message.isEmpty()) {
+                sendSync(sender, "Backup hook output: " + result.message);
+            }
+        });
+    }
+
+    /**
+     * Scheduler glue, called every second by the plugin's timer task. Never throws:
+     * a scheduler problem must never break the server.
+     */
+    public void onServerTick() {
+        final long now = System.currentTimeMillis();
+        if (now - lastTickMillis < TICK_THROTTLE_MILLIS) {
+            return;
+        }
+        lastTickMillis = now;
+        try {
+            final int players = Bukkit.getOnlinePlayers().size();
+            final TrimSchedule.Decision decision = schedule.tick(now, players,
+                    config.isScheduleEnabled(), config.getScheduleIntervalMinutes(),
+                    config.getScheduleWarningMinutes(), config.getScheduleMaxOnlinePlayers(),
+                    running.get());
+            if (decision.action == TrimSchedule.Action.WARN) {
+                final long minutes = Math.max(1L, (decision.nextRunAtMillis - now + 59_999L) / 60_000L);
+                broadcast("Scheduled trim starts in about " + minutes + " minute(s) ("
+                        + (config.isScheduleDryRun() ? "dry-run" : "REAL deletion")
+                        + "). It only runs while at most " + config.getScheduleMaxOnlinePlayers()
+                        + " player(s) are online.");
+            } else if (decision.action == TrimSchedule.Action.SKIP) {
+                plugin.getLogger().info("Scheduled trim postponed (" + decision.reason
+                        + "); retrying at the next check");
+            } else if (decision.action == TrimSchedule.Action.START) {
+                if (running.compareAndSet(false, true)) {
+                    worker.submit(() -> {
+                        try {
+                            runScheduled();
+                        } finally {
+                            running.set(false);
+                        }
+                    });
+                } else {
+                    plugin.getLogger().info("Scheduled trim skipped: another Trimmy job is running");
+                }
+            }
+        } catch (final Throwable t) {
+            plugin.getLogger().warning("Scheduler tick failed: " + t.getMessage());
+        }
+    }
+
+    private void broadcast(final String message) {
+        try {
+            Bukkit.broadcastMessage("[Trimmy] " + message);
+        } catch (final Throwable ignored) {
+            // Console-only fallback if the broadcast API is unavailable.
+        }
+        plugin.getLogger().info(message);
+    }
+
+    private String scheduleTargetDescription() {
+        if (config.getScheduleDimensions().isEmpty()) {
+            return "every permitted dimension";
+        }
+        return String.join(", ", config.getScheduleDimensions());
+    }
+
+    /** Builds the TrimOptions for a scheduled run from the config. */
+    private TrimOptions scheduleOptions() {
+        final List<String> tokens = new ArrayList<>();
+        if ("unclaimed".equals(config.getScheduleMode())) {
+            // Scheduled unclaimed runs are unbounded: mode selects the deletion rule and
+            // there is deliberately no inhabited bound for the automated path.
+            tokens.add("unclaimed");
+        } else {
+            tokens.add(String.valueOf(config.getScheduleInhabitedTimeTicks()));
+        }
+        if (config.isScheduleDryRun()) {
+            tokens.add("dry-run");
+        }
+        return TrimOptions.parse(tokens.toArray(new String[0]), 0, config.getInhabitedTimeTicks());
+    }
+
+    private boolean matchesScheduleDimension(final List<String> wanted, final String id) {
+        for (final String token : wanted) {
+            final String normalized = token.trim().toLowerCase(Locale.ROOT);
+            if (id.equalsIgnoreCase(token) || id.toLowerCase(Locale.ROOT).endsWith(":" + normalized)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The scheduled trim body; the caller owns the running flag. */
+    private void runScheduled() {
+        if (!config.isScheduleEnabled()) {
+            return;
+        }
+        final DimensionPolicy policy = config.toDimensionPolicy();
+        final DimensionSelection selection = new DimensionSelection();
+        final List<World> targets = new ArrayList<>();
+        final List<String> wanted = config.getScheduleDimensions();
+        for (final World world : Bukkit.getWorlds()) {
+            final String id = dimensionId(world);
+            if (!wanted.isEmpty() && !matchesScheduleDimension(wanted, id)) {
+                continue;
+            }
+            if (selection.accept(policy, id)) {
+                targets.add(world);
+            }
+        }
+        if (targets.isEmpty()) {
+            broadcast("Scheduled trim: no dimension may be trimmed ("
+                    + selection.summary() + "). Nothing was deleted.");
+            return;
+        }
+        if (!config.isScheduleDryRun() && config.getBackupCommand().isEmpty()) {
+            broadcast("Scheduled REAL trim refused: schedule.dryRun is false but no backupCommand "
+                    + "is configured. Configure backupCommand in the Trimmy config or keep the schedule dry-run.");
+            return;
+        }
+        broadcast("Scheduled trim starting: " + targets.size() + " dimension(s) ("
+                + (config.isScheduleDryRun() ? "dry-run" : "REAL deletion")
+                + ", mode=" + config.getScheduleMode() + "). " + selection.summary());
+        runTrim(message -> broadcast(message), targets, config.getScheduleShape(),
+                config.getScheduleCenterX(), config.getScheduleCenterZ(),
+                config.getScheduleRadiusX(), config.getScheduleRadiusZ(),
+                scheduleOptions(), config.isScheduleDryRun(), selection, "scheduled");
     }
 
     private void status(final CommandSender sender) {
@@ -231,8 +402,14 @@ public final class PaperTrimmy {
                 send(sender, "A trim is already running; try again when it finishes.");
                 return;
             }
-            worker.submit(() -> runTrim(sender, worlds, shapeName, centerX, centerZ, radiusX, radiusZ, options, true,
-                    selection));
+            worker.submit(() -> {
+                try {
+                    runTrim(message -> sendSync(sender, message), worlds, shapeName, centerX, centerZ,
+                            radiusX, radiusZ, options, true, selection, "command");
+                } finally {
+                    running.set(false);
+                }
+            });
             return;
         }
         if (running.get()) {
@@ -289,14 +466,25 @@ public final class PaperTrimmy {
             return;
         }
         send(sender, "Confirmed. Starting trim of " + request.worldName + "...");
-        worker.submit(() -> runTrim(sender, List.of(world), request.shapeName, request.centerX, request.centerZ,
-                request.radiusX, request.radiusZ, request.options, false, new DimensionSelection()));
+        worker.submit(() -> {
+            try {
+                runTrim(message -> sendSync(sender, message), List.of(world), request.shapeName,
+                        request.centerX, request.centerZ, request.radiusX, request.radiusZ,
+                        request.options, false, new DimensionSelection(), "confirm");
+            } finally {
+                running.set(false);
+            }
+        });
     }
 
-    private void runTrim(final CommandSender sender, final List<World> worlds, final String shapeName,
-                         final double centerX, final double centerZ, final double radiusX, final double radiusZ,
-                         final TrimOptions options, final boolean dryRun, final DimensionSelection selection) {
+    private void runTrim(final java.util.function.Consumer<String> out, final List<World> worlds,
+                         final String shapeName, final double centerX, final double centerZ,
+                         final double radiusX, final double radiusZ, final TrimOptions options,
+                         final boolean dryRun, final DimensionSelection selection, final String triggeredBy) {
         final long startAll = System.currentTimeMillis();
+        final List<TrimReport.DimensionEntry> reportEntries = new ArrayList<>();
+        boolean anyCancelled = false;
+        String backupSummary = "not run";
         long totalChunks = 0L;
         long totalEstimated = 0L;
         long totalReclaimable = 0L;
@@ -308,11 +496,38 @@ public final class PaperTrimmy {
         try {
             final TrimShape shape = TrimShapes.of(shapeName, centerX, centerZ, radiusX, radiusZ);
             for (final DimensionSelection.Skipped skipped : selection.getSkipped()) {
-                sendSync(sender, "TRIMMY_SKIPPED_DIMENSION world=" + skipped.getDimensionId()
+                out.accept("TRIMMY_SKIPPED_DIMENSION world=" + skipped.getDimensionId()
                         + " reason=" + skipped.getLabel());
             }
+            // A real trim runs the backup hook first and aborts when it fails (fail-closed).
+            if (!dryRun) {
+                final String hook = config.getBackupCommand();
+                if (hook.isEmpty()) {
+                    backupSummary = "no backup hook configured";
+                    out.accept("WARNING: no backup hook is configured (backupCommand in the Trimmy config). "
+                            + "Make sure a fresh world backup exists before confirming.");
+                } else {
+                    out.accept("Running the backup hook before deleting anything (timeout "
+                            + config.getBackupTimeoutSeconds() + "s)...");
+                    final BackupRunner.Result backup = BackupRunner.run(hook, config.getBackupTimeoutSeconds());
+                    backupSummary = backup.summary();
+                    out.accept("Backup hook: " + backupSummary);
+                    if (!backup.success) {
+                        out.accept("The backup hook did not succeed (" + backupSummary
+                                + "). Aborting the trim; nothing was deleted.");
+                        writeReport(out, triggeredBy, false, startAll, backupSummary, reportEntries, selection, false);
+                        return;
+                    }
+                }
+            }
+            boolean abortedByCancel = false;
             for (final World world : worlds) {
-                sendSync(sender, dryRun
+                if (cancelRequested.get()) {
+                    out.accept("Trim cancelled before " + world.getName() + "; nothing was deleted in it.");
+                    abortedByCancel = true;
+                    break;
+                }
+                out.accept(dryRun
                         ? "Dry run for " + world.getName() + " (" + shapeName + " " + format(centerX) + ", " + format(centerZ)
                         + " radius " + format(radiusX) + " " + format(radiusZ) + ")..."
                         : "Starting trim of " + world.getName() + "...");
@@ -320,10 +535,11 @@ public final class PaperTrimmy {
                 try {
                     claims = loadClaims(world);
                 } catch (final IOException e) {
-                    sendSync(sender, "Could not read claim data: " + e.getMessage() + ". Aborting trim; nothing was deleted.");
+                    out.accept("Could not read claim data: " + e.getMessage() + ". Aborting trim; nothing was deleted.");
+                    writeReport(out, triggeredBy, dryRun, startAll, backupSummary, reportEntries, selection, false);
                     return;
                 }
-                sendSync(sender, "TRIMMY_CLAIMS world=" + world.getName() + " " + claims.providerSummary()
+                out.accept("TRIMMY_CLAIMS world=" + world.getName() + " " + claims.providerSummary()
                         + " total=" + claims.claimCount());
                 final Path worldFolder = world.getWorldFolder().toPath().toAbsolutePath();
                 final TrimJob job = new TrimJob(
@@ -333,20 +549,48 @@ public final class PaperTrimmy {
                         shape, options.isInside(),
                         options.isInhabitedBounded() ? options.inhabitedFilter() : null,
                         claims, dryRun, options.isUnclaimed());
+                activeJob = job;
                 final long[] lastUpdate = {System.currentTimeMillis()};
-                final TrimResult result = job.run((done, total) -> {
-                    final long now = System.currentTimeMillis();
-                    if (now - lastUpdate[0] >= PROGRESS_INTERVAL_MILLIS || done == total) {
-                        lastUpdate[0] = now;
-                        final String percent = total == 0 ? "100.00" : String.format(Locale.ROOT, "%.2f", 100.0 * done / total);
-                        sendSync(sender, (dryRun ? "Dry-run progress" : "Trim progress") + " " + world.getName() + ": "
-                                + done + "/" + total + " regions (" + percent + "%)");
+                final TrimResult result;
+                try {
+                    result = job.run((done, total) -> {
+                        final long now = System.currentTimeMillis();
+                        if (now - lastUpdate[0] >= PROGRESS_INTERVAL_MILLIS || done == total) {
+                            lastUpdate[0] = now;
+                            final String percent = total == 0 ? "100.00" : String.format(Locale.ROOT, "%.2f", 100.0 * done / total);
+                            out.accept((dryRun ? "Dry-run progress" : "Trim progress") + " " + world.getName() + ": "
+                                    + done + "/" + total + " regions (" + percent + "%)");
+                        }
+                    });
+                } finally {
+                    activeJob = null;
+                }
+                cancelRequested.set(false);
+                final List<String> warnings = result.getWarnings();
+                if (!warnings.isEmpty()) {
+                    out.accept("TRIMMY_WARNINGS world=" + world.getName()
+                            + " count=" + result.getWarningCount()
+                            + " skipped_regions=" + result.getSkippedRegions());
+                    for (final String warning : warnings) {
+                        out.accept("TRIMMY_WARNING world=" + world.getName() + " message=" + warning);
                     }
-                });
+                }
+                if (result.isCancelled()) {
+                    anyCancelled = true;
+                    abortedByCancel = true;
+                    out.accept("Trim cancelled in " + world.getName() + " after " + result.getRegionsScanned()
+                            + " region(s); regions already processed are complete, the rest were not touched.");
+                }
                 final long maxTicks = options.effectiveMaxTicks();
                 final String bound = options.isInhabitedBounded() ? String.valueOf(maxTicks) : "none";
+                reportEntries.add(new TrimReport.DimensionEntry(
+                        world.getName(), options.modeName(), options.isInhabitedBounded() ? maxTicks : -1L,
+                        result.getRegionsScanned(), result.getWholeRegions(), result.getChunksDeleted(),
+                        result.getKeptInhabited(), result.getSkippedClaimed(), result.getUnclaimedEligible(),
+                        result.getSkippedRegions(), result.getEstimatedBytes(), result.getReclaimableBytes(),
+                        result.getElapsedMillis() / 1000.0, result.isCancelled(), warnings));
                 if (dryRun) {
-                    sendSync(sender, String.format(Locale.ROOT,
+                    out.accept(String.format(Locale.ROOT,
                             "Dry run for %s: would delete %d chunks (%d bytes estimated, %d bytes immediately reclaimable) "
                                     + "from %d regions; kept_inhabited=%d skipped_claimed=%d unclaimed_eligible=%d "
                                     + "skipped_regions=%d whole_regions=%d threshold_ticks=%d elapsed_s=%.3f",
@@ -355,7 +599,7 @@ public final class PaperTrimmy {
                             result.getSkippedClaimed(), result.getUnclaimedEligible(),
                             result.getSkippedRegions(), result.getWholeRegions(),
                             maxTicks, result.getElapsedMillis() / 1000.0));
-                    sendSync(sender, "TRIMMY_SCAN world=" + world.getName()
+                    out.accept("TRIMMY_SCAN world=" + world.getName()
                             + " chunks=" + result.getChunksDeleted()
                             + " estimated_bytes=" + result.getEstimatedBytes()
                             + " reclaimable_bytes=" + result.getReclaimableBytes()
@@ -370,9 +614,9 @@ public final class PaperTrimmy {
                             + " inhabited_bound=" + bound
                             + " elapsed_s=" + String.format(Locale.ROOT, "%.3f", result.getElapsedMillis() / 1000.0));
                 } else {
-                    sendSync(sender, String.format(Locale.ROOT, "Deleted %d chunks from %s in %.3f seconds.",
+                    out.accept(String.format(Locale.ROOT, "Deleted %d chunks from %s in %.3f seconds.",
                             result.getChunksDeleted(), world.getName(), result.getElapsedMillis() / 1000.0));
-                    sendSync(sender, "TRIMMY_RESULT world=" + world.getName()
+                    out.accept("TRIMMY_RESULT world=" + world.getName()
                             + " deleted_chunks=" + result.getChunksDeleted()
                             + " estimated_bytes=" + result.getEstimatedBytes()
                             + " reclaimable_bytes=" + result.getReclaimableBytes()
@@ -395,9 +639,12 @@ public final class PaperTrimmy {
                 totalSkippedRegions += result.getSkippedRegions();
                 totalUnclaimedEligible += result.getUnclaimedEligible();
                 scannedWorlds++;
+                if (abortedByCancel) {
+                    break;
+                }
             }
             if (dryRun && worlds.size() > 1) {
-                sendSync(sender, "TRIMMY_SCAN_TOTAL dimensions=" + scannedWorlds
+                out.accept("TRIMMY_SCAN_TOTAL dimensions=" + scannedWorlds
                         + " chunks=" + totalChunks
                         + " estimated_bytes=" + totalEstimated
                         + " reclaimable_bytes=" + totalReclaimable
@@ -411,11 +658,43 @@ public final class PaperTrimmy {
                                 ? String.valueOf(options.effectiveMaxTicks()) : "none")
                         + " elapsed_s=" + String.format(Locale.ROOT, "%.3f", (System.currentTimeMillis() - startAll) / 1000.0));
             }
-            if (!dryRun) {
-                sendSync(sender, "Trim finished. Restart the server when ready; if autosave was disabled, restart re-enables it.");
+            if (abortedByCancel) {
+                out.accept("Trim stopped by /trimmy cancel after " + scannedWorlds + " dimension(s); "
+                        + totalChunks + " chunks were affected before the cancel. Remaining dimensions are untouched.");
+            } else if (!dryRun) {
+                out.accept("Trim finished. Restart the server when ready; if autosave was disabled, restart re-enables it.");
             }
+            writeReport(out, triggeredBy, dryRun, startAll, backupSummary, reportEntries, selection,
+                    !anyCancelled && !abortedByCancel && scannedWorlds == worlds.size());
         } finally {
             running.set(false);
+        }
+    }
+
+    /**
+     * Writes the JSON report (when exportReports is enabled) and prints the
+     * {@code TRIMMY_REPORT} marker. Failures to write never affect the trim result.
+     */
+    private void writeReport(final java.util.function.Consumer<String> out, final String triggeredBy,
+                             final boolean dryRun, final long startedAtMillis, final String backupSummary,
+                             final List<TrimReport.DimensionEntry> entries,
+                             final DimensionSelection selection, final boolean completed) {
+        try {
+            if (!config.isExportReports()) {
+                return;
+            }
+            final List<TrimReport.SkippedDimension> skipped = new ArrayList<>();
+            for (final DimensionSelection.Skipped s : selection.getSkipped()) {
+                skipped.add(new TrimReport.SkippedDimension(s.getDimensionId(), s.getLabel()));
+            }
+            final String json = TrimReport.toJson(TrimmyCore.VERSION, triggeredBy, dryRun,
+                    !completed, startedAtMillis, backupSummary, entries, skipped);
+            final Path path = TrimReport.write(plugin.getDataFolder().toPath().resolve("reports"), json, startedAtMillis);
+            out.accept("TRIMMY_REPORT path=" + path);
+        } catch (final IOException e) {
+            out.accept("TRIMMY_REPORT error=could not write report: " + e.getMessage());
+        } catch (final RuntimeException e) {
+            out.accept("TRIMMY_REPORT error=could not write report: " + e.getMessage());
         }
     }
 

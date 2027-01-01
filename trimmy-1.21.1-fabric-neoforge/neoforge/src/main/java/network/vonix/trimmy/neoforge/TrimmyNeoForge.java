@@ -8,6 +8,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import network.vonix.trimmy.TrimmyCore;
 import network.vonix.trimmy.command.TrimmyCommand;
+import network.vonix.trimmy.platform.TrimmyTicker;
 
 @Mod(TrimmyCore.MOD_ID)
 public final class TrimmyNeoForge {
@@ -24,5 +25,6 @@ public final class TrimmyNeoForge {
     @SubscribeEvent
     public void onServerStarting(final ServerStartingEvent event) {
         TrimmyCore.onServerStarting();
+        TrimmyTicker.start(event.getServer());
     }
 }

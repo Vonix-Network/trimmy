@@ -15,16 +15,27 @@ import java.util.zip.InflaterInputStream;
  * Original region-file chunk reader for 1.18.2 worlds. Validates the 4 KiB location
  * header on construction and extracts chunk InhabitedTime without loading the whole
  * region into memory.
+ *
+ * <p>Performance: the location table is parsed once; chunk payloads are read through a
+ * per-instance sector buffer so the hot scan loop does not issue one small syscall per
+ * chunk. The buffer is only consulted for reads that fit in it and is invalidated on
+ * every seek, so results are byte-identical to a plain seek+read.
  */
 public final class RegionFileReader implements Closeable {
     public static final int HEADER_BYTES = 8192;
     public static final int SECTOR_BYTES = 4096;
     private static final int MAX_CHUNK_BYTES = 64 * 1024 * 1024;
+    /** Size of the read-ahead window used for the hot chunk-scan path. */
+    private static final int READ_BUFFER_BYTES = 64 * 1024;
 
     private final Path file;
     private final RandomAccessFile raf;
     private final long fileLength;
     private final int[] locations = new int[1024];
+    /** Reusable read-ahead window; null until the first buffered read. */
+    private byte[] readBuffer;
+    private long readBufferStart = -1L;
+    private int readBufferLength;
 
     public RegionFileReader(final Path file) throws IOException {
         this.file = file;
@@ -59,9 +70,11 @@ public final class RegionFileReader implements Closeable {
                     + " (offset=" + sectorOffset + ", sectors=" + sectorCount + ", fileLength=" + fileLength + ")");
         }
         final long sectorStart = (long) sectorOffset * SECTOR_BYTES;
-        raf.seek(sectorStart);
-        final int length = raf.readInt();
-        final int compression = raf.readUnsignedByte();
+        final byte[] header = new byte[5];
+        readFullyAt(sectorStart, header, header.length);
+        final int length = ((header[0] & 0xFF) << 24) | ((header[1] & 0xFF) << 16)
+                | ((header[2] & 0xFF) << 8) | (header[3] & 0xFF);
+        final int compression = header[4] & 0xFF;
         if (length < 1) {
             throw new IOException("invalid chunk length in slot " + slot + " of " + file);
         }
@@ -69,6 +82,41 @@ public final class RegionFileReader implements Closeable {
             throw new IOException("chunk payload exceeds end of file in slot " + slot + " of " + file
                     + " (length=" + length + ", sectors=" + sectorCount + ", fileLength=" + fileLength + ")");
         }
+    }
+
+    /**
+     * Reads {@code length} bytes at {@code position} through a reusable buffer so the
+     * chunk-scan loop does not issue a small syscall per chunk. Falls back to a plain
+     * positional read for payloads larger than the window. Results are byte-identical.
+     */
+    private void readFullyAt(final long position, final byte[] target, final int length) throws IOException {
+        if (length <= READ_BUFFER_BYTES) {
+            if (readBuffer == null) {
+                readBuffer = new byte[READ_BUFFER_BYTES];
+            }
+            if (readBufferStart < 0 || position < readBufferStart
+                    || position + length > readBufferStart + readBufferLength) {
+                raf.seek(position);
+                readBufferStart = position;
+                readBufferLength = 0;
+                final int wanted = (int) Math.max(0L, Math.min(READ_BUFFER_BYTES, fileLength - position));
+                while (readBufferLength < wanted) {
+                    final int read = raf.read(readBuffer, readBufferLength, wanted - readBufferLength);
+                    if (read < 0) {
+                        break;
+                    }
+                    readBufferLength += read;
+                }
+            }
+            final int offset = (int) (position - readBufferStart);
+            if (offset < 0 || offset + length > readBufferLength) {
+                throw new IOException("unexpected end of region file " + file + " at " + position);
+            }
+            System.arraycopy(readBuffer, offset, target, 0, length);
+            return;
+        }
+        raf.seek(position);
+        raf.readFully(target, 0, length);
     }
 
     public boolean hasChunk(final int chunkX, final int chunkZ) {
@@ -88,8 +136,9 @@ public final class RegionFileReader implements Closeable {
         if (location == 0) {
             return false;
         }
-        raf.seek(((long) (location >>> 8)) * SECTOR_BYTES + 4L);
-        return (raf.readUnsignedByte() & 0x80) != 0;
+        final byte[] flag = new byte[1];
+        readFullyAt(((long) (location >>> 8)) * SECTOR_BYTES + 4L, flag, 1);
+        return (flag[0] & 0x80) != 0;
     }
 
     /**
@@ -108,9 +157,11 @@ public final class RegionFileReader implements Closeable {
         if (sectorStart + 5L > fileLength) {
             throw new IOException("truncated chunk header for chunk " + chunkX + "," + chunkZ);
         }
-        raf.seek(sectorStart);
-        final int length = raf.readInt();
-        final int compressionByte = raf.readUnsignedByte();
+        final byte[] header = new byte[5];
+        readFullyAt(sectorStart, header, header.length);
+        final int length = ((header[0] & 0xFF) << 24) | ((header[1] & 0xFF) << 16)
+                | ((header[2] & 0xFF) << 8) | (header[3] & 0xFF);
+        final int compressionByte = header[4] & 0xFF;
         final int compression = compressionByte & 0x7F;
         if (length < 1 || length > MAX_CHUNK_BYTES) {
             throw new IOException("invalid chunk length " + length + " for chunk " + chunkX + "," + chunkZ);
@@ -128,7 +179,7 @@ public final class RegionFileReader implements Closeable {
                         + " (length=" + length + ", sectors=" + sectorCount + ", fileLength=" + fileLength + ")");
             }
             compressed = new byte[length - 1];
-            raf.readFully(compressed);
+            readFullyAt(sectorStart + 5L, compressed, compressed.length);
         }
         final byte[] nbt = decompress(compressed, compression);
         return NbtReader.readChunkInhabitedTimeBytes(nbt, false);

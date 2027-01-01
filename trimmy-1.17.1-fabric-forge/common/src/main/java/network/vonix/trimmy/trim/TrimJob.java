@@ -35,6 +35,8 @@ import java.util.stream.Stream;
  */
 public final class TrimJob {
     private static final int SECTOR_SIZE = 4096;
+    /** A region file shorter than a full header can never be read; skip it without retrying. */
+    private static final long REGION_HEADER_BYTES = 8192L;
 
     public interface ProgressListener {
         void onProgress(int regionsDone, int regionsTotal);
@@ -48,6 +50,7 @@ public final class TrimJob {
     private final InhabitedTimeFilter filter;
     private final ChunkClaims claims;
     private final boolean dryRun;
+    private volatile boolean cancelled;
 
     public TrimJob(final Path regionDirectory, final Path poiDirectory, final Path entitiesDirectory,
                    final TrimShape shape, final boolean inside, final InhabitedTimeFilter filter,
@@ -75,6 +78,16 @@ public final class TrimJob {
         this.dryRun = dryRun;
     }
 
+    /** Requests a safe stop: the current region finishes, remaining regions are skipped. */
+    public void cancel() {
+        cancelled = true;
+    }
+
+    /** True when a cancel has been requested for this job. */
+    public boolean isCancelled() {
+        return cancelled;
+    }
+
     public TrimResult run(final ProgressListener listener) {
         final TrimResult result = new TrimResult();
         result.dryRun = dryRun;
@@ -87,6 +100,12 @@ public final class TrimJob {
         final int totalRegions = regions.size();
         int doneRegions = 0;
         for (final Path region : regions) {
+            // Cancel checks run between regions only: every region is applied atomically,
+            // so a cancelled job leaves each processed region in a consistent state.
+            if (cancelled) {
+                result.cancelled = true;
+                break;
+            }
             final int[] coordinates = parseRegionCoordinates(region.getFileName().toString());
             if (coordinates == null) {
                 continue;
@@ -95,6 +114,8 @@ public final class TrimJob {
                 processRegion(region, coordinates[0], coordinates[1], result);
             } catch (final IOException e) {
                 result.skippedRegions++;
+                result.addWarning("region " + region.getFileName() + " failed: "
+                        + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
             }
             ++doneRegions;
             if (listener != null) {
@@ -118,7 +139,38 @@ public final class TrimJob {
 
     private void processRegion(final Path regionFile, final int regionX, final int regionZ,
                                final TrimResult result) throws IOException {
-        try (final RegionFileReader region = openRegion(regionFile)) {
+        // Empty or truncated region files (created but never written by the server, or
+        // damaged) can never be read. Skip them immediately — with no retry delay — and
+        // report them once in the aggregated warnings instead of one log line per file.
+        final long size = fileSize(regionFile);
+        if (size < REGION_HEADER_BYTES) {
+            result.skippedRegions++;
+            // Cause-only message: the count is aggregated by TrimResult, so a world with
+            // hundreds of empty region files produces one warning line, not hundreds.
+            result.addWarning("region file is empty or shorter than a region header; skipped");
+            return;
+        }
+        // Region-level shape test: a region is a 512x512 block square. When the shape
+        // cannot touch it (or fully contains it) every position shares one answer, so the
+        // scan skips the region entirely or skips the per-chunk test.
+        final double regionMinX = (double) (regionX << 9);
+        final double regionMinZ = (double) (regionZ << 9);
+        final double regionMaxX = regionMinX + 512.0D;
+        final double regionMaxZ = regionMinZ + 512.0D;
+        final boolean regionInShape = shape.containsBox(regionMinX, regionMinZ, regionMaxX, regionMaxZ);
+        final boolean regionMayIntersect = shape.mayIntersectBox(regionMinX, regionMinZ, regionMaxX, regionMaxZ);
+        // inside mode: only chunks inside the shape are candidates, so a non-intersecting
+        // region has no work at all; a fully contained region makes every chunk a candidate.
+        // outside mode: every chunk is a candidate unless the whole region is inside the
+        // shape; a non-intersecting region makes every chunk a candidate.
+        if (inside && !regionMayIntersect) {
+            return;
+        }
+        if (!inside && regionInShape) {
+            return;
+        }
+        final boolean allCandidates = inside ? regionInShape : !regionMayIntersect;
+        try (final RegionFileReader region = openRegion(regionFile, result)) {
             if (region == null) {
                 result.skippedRegions++;
                 return;
@@ -129,9 +181,9 @@ public final class TrimJob {
             final Path entitiesPath = entitiesDirectory == null ? null : entitiesDirectory.resolve(fileName);
             final RegionHeader poiHeader = RegionHeader.readHeader(poiPath);
             final RegionHeader entitiesHeader = RegionHeader.readHeader(entitiesPath);
-            final long regionFileSize = Files.size(regionFile);
-            final long poiFileSize = fileSize(poiPath);
-            final long entitiesFileSize = fileSize(entitiesPath);
+            final long regionFileSize = size;
+            final long poiFileSize = poiHeader == null ? fileSize(poiPath) : poiHeader.fileLength();
+            final long entitiesFileSize = entitiesHeader == null ? fileSize(entitiesPath) : entitiesHeader.fileLength();
 
             final List<Integer> eligibleSlots = new ArrayList<>();
             final List<Path> externalFiles = new ArrayList<>();
@@ -149,10 +201,14 @@ public final class TrimJob {
                     for (int offsetZ = 0; offsetZ < 32; ++offsetZ) {
                         final int chunkX = (regionX << 5) + offsetX;
                         final int chunkZ = (regionZ << 5) + offsetZ;
-                        final int chunkCenterX = (chunkX << 4) + 8;
-                        final int chunkCenterZ = (chunkZ << 4) + 8;
-                        final boolean inShape = shape.isBounding(chunkCenterX, chunkCenterZ);
-                        final boolean candidate = inside == inShape;
+                        final boolean candidate;
+                        if (allCandidates) {
+                            candidate = true;
+                        } else {
+                            final int chunkCenterX = (chunkX << 4) + 8;
+                            final int chunkCenterZ = (chunkZ << 4) + 8;
+                            candidate = inside == shape.isBounding(chunkCenterX, chunkCenterZ);
+                        }
                         if (!candidate) {
                             continue;
                         }
@@ -169,11 +225,14 @@ public final class TrimJob {
                             continue;
                         }
                         existingChunks++;
-                        final long inhabitedTime = region.readInhabitedTime(chunkX, chunkZ);
-                        // A null filter means "no inhabited bound": every unclaimed chunk qualifies.
-                        if (filter != null && !filter.matches(inhabitedTime)) {
-                            localKeptInhabited++;
-                            continue;
+                        // With no inhabited filter (unbounded unclaimed mode) the chunk
+                        // qualifies without reading or decompressing its NBT at all.
+                        if (filter != null) {
+                            final long inhabitedTime = region.readInhabitedTime(chunkX, chunkZ);
+                            if (!filter.matches(inhabitedTime)) {
+                                localKeptInhabited++;
+                                continue;
+                            }
                         }
                         eligiblePositions++;
                         localUnclaimedEligible++;
@@ -196,7 +255,8 @@ public final class TrimJob {
                     }
                 }
             } catch (final IOException e) {
-                System.out.println("[Trimmy] Skipped unreadable region " + regionFile.getFileName() + ": " + e.getMessage());
+                result.addWarning("skipped unreadable region " + regionFile.getFileName()
+                        + ": " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
                 result.skippedRegions++;
                 return;
             }
@@ -229,7 +289,7 @@ public final class TrimJob {
         }
     }
 
-    private static RegionFileReader openRegion(final Path regionFile) {
+    private static RegionFileReader openRegion(final Path regionFile, final TrimResult result) {
         IOException lastError = null;
         for (int attempt = 0; attempt < 10; ++attempt) {
             try {
@@ -244,8 +304,8 @@ public final class TrimJob {
                 }
             }
         }
-        System.out.println("[Trimmy] Cannot open region " + regionFile.getFileName() + ": "
-                + (lastError == null ? "unknown error" : lastError.getMessage()));
+        result.addWarning("cannot open region " + regionFile.getFileName()
+                + ": " + (lastError == null ? "unknown error" : lastError.getMessage()));
         return null;
     }
 

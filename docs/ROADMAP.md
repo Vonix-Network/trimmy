@@ -1,17 +1,30 @@
 # Roadmap
 
-Trimmy 1.5.0 ships ten CI-tested lanes: all nine VSU-style mod cells plus a
+Trimmy 1.6.0 ships ten CI-tested lanes: all nine VSU-style mod cells plus a
 Paper/Spigot plugin lane sharing the same pure core.
 
 ## Loader / version matrix
 
 | Platform | Versions | Status |
 | --- | --- | --- |
-| Forge | 1.16.5, 1.17.1, 1.18.2, 1.19.2, 1.20.1 | **Shipped 1.5.0**; 1.18.2 smoke-tested live |
-| Fabric | 1.16.5, 1.17.1, 1.18.2, 1.19.2, 1.20.1, 1.21.1 | **Shipped 1.5.0**; CI + unit tests |
-| NeoForge | 1.21.1, 26.1.2 | **Shipped 1.5.0**; CI + unit tests |
-| Paper / Spigot plugin | 1.18.2–1.21.x (Bukkit API 1.18.2) | **Shipped 1.5.0**; CI + unit tests, dry-run verify before real trim |
+| Forge | 1.16.5, 1.17.1, 1.18.2, 1.19.2, 1.20.1 | **Shipped 1.6.0**; 1.18.2 smoke-tested live |
+| Fabric | 1.16.5, 1.17.1, 1.18.2, 1.19.2, 1.20.1, 1.21.1 | **Shipped 1.6.0**; CI + unit tests |
+| NeoForge | 1.21.1, 26.1.2 | **Shipped 1.6.0**; CI + unit tests |
+| Paper / Spigot plugin | 1.18.2–1.21.x (Bukkit API 1.18.2) | **Shipped 1.6.0**; CI + unit tests, dry-run verify before real trim |
 | Quilt | Same as Fabric lanes | **Supported** via Fabric jar + Quilted Fabric API |
+
+## Completed in 1.6.0
+
+- Performance: buffered chunk read-ahead in the region reader, region-level shape
+  short-circuit (out-of-shape regions are never opened), unbounded unclaimed scans
+  skip NBT decompression (4.6x measured), empty/short region files skipped without
+  the 2.5 s retry loop, aggregated and capped scan warnings.
+- `/trimmy cancel` safely stops a running job between regions.
+- Scheduled automatic trims (`[schedule]`): interval, warning lead, dry-run default,
+  player-count guard with 5-minute retry, optional dimension list.
+- Pre-trim backup hook (`backupCommand`) with fail-closed abort and `/trimmy backup`.
+- JSON trim reports/exports per run, by dimension, with skipped-dimension reasons.
+- 113 unit tests per lane; claim protection stays fail-closed in every mode.
 
 ## Completed in 1.5.0
 
@@ -34,7 +47,7 @@ Paper/Spigot plugin lane sharing the same pure core.
 
 - 1.16.5/1.17.1 Fabric + Forge lanes with pre-1.18 `Level.InhabitedTime` NBT
   support and a Java 11 target for 1.16.5 (no-op cache eviction; restart required).
-- Paper/Spigot plugin lane sharing the shared core (`trimmy-paper-1.5.0.jar`).
+- Paper/Spigot plugin lane sharing the shared core (`trimmy-paper-1.6.0.jar`).
 - Cadmus claim reader (1.x + 2.x layouts).
 - Force-loaded chunk protection (`data/chunks.dat`).
 - GriefPrevention flat-file claim reader and optional `claims.json` generic claims

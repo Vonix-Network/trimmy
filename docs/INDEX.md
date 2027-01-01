@@ -30,16 +30,18 @@ contains the complete reference documentation. Start with the
 - [Changelog](../CHANGELOG.md) — release history (semver)
 - [License](../LICENSE) — MIT
 
-## Release at a glance (1.5.0)
+## Release at a glance (1.6.0)
 
 - **Minecraft / loaders (14 lanes):** 1.18.2 Fabric+Forge, 1.19.2 Fabric+Forge,
   1.20.1 Fabric+Forge, 1.21.1 Fabric+NeoForge, 26.1.2 NeoForge
 - **Java:** 17 (1.18–1.20), 21 (1.21.1), 25 (26.1.2)
 - **Side:** server-only (`displayTest = "IGNORE_SERVER_VERSION"` / Fabric `environment: server`)
-- **Mod id / jars:** `trimmy` / `trimmy-<mc>-<loader>-1.5.0.jar`
-- **Commands:** `/trimmy status|trim|confirm|cancel|reload` (permission level 4)
+- **Mod id / jars:** `trimmy` / `trimmy-<mc>-<loader>-1.6.0.jar`
+- **Commands:** `/trimmy status|trim|confirm|cancel|backup|reload` (permission level 4)
 - **Claim providers:** Flan, Open Parties and Claims, FTB Chunks, ClaimChunk
 - **Default filter:** delete chunks with `InhabitedTime <= 6000` ticks
+- **Operations:** optional backup hook before real trims, scheduled automatic trims
+  (dry-run by default, player-count guard), JSON report per run, safe cancel
 - **License:** MIT, original clean-room implementation
 
 ## Machine-readable console markers
@@ -51,5 +53,7 @@ Trimmy prints stable single-line markers for scripts and operators:
 - `TRIMMY_SCAN world=<dimension> chunks=<n> estimated_bytes=<n> reclaimable_bytes=<n> regions_scanned=<n> whole_regions=<n> kept_inhabited=<n> skipped_claimed=<n> unclaimed_eligible=<n> skipped_regions=<n> threshold_ticks=<ticks> mode=<inhabited|unclaimed> inhabited_bound=<ticks|none> elapsed_s=<seconds>`
 - `TRIMMY_SCAN_TOTAL dimensions=<n> chunks=<n> estimated_bytes=<n> reclaimable_bytes=<n> kept_inhabited=<n> skipped_claimed=<n> unclaimed_eligible=<n> skipped_regions=<n> threshold_ticks=<ticks> mode=<inhabited|unclaimed> inhabited_bound=<ticks|none> elapsed_s=<seconds>`
 - `TRIMMY_RESULT world=<dimension> deleted_chunks=<n> estimated_bytes=<n> reclaimable_bytes=<n> regions_scanned=<n> whole_regions=<n> kept_inhabited=<n> skipped_claimed=<n> unclaimed_eligible=<n> skipped_regions=<n> threshold_ticks=<ticks> mode=<inhabited|unclaimed> inhabited_bound=<ticks|none> elapsed_s=<seconds>`
+- `TRIMMY_WARNINGS world=<dimension> count=<n> skipped_regions=<n>` / `TRIMMY_WARNING world=<dimension> message=<text>`
+- `TRIMMY_REPORT path=<file>` (or `TRIMMY_REPORT error=<reason>`)
 
 See [COMMANDS.md](COMMANDS.md#output-reference) for field definitions.

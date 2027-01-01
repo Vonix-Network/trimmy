@@ -10,7 +10,7 @@ import java.util.logging.Logger;
  * 1.17+, Forge 1.17+, Paper) and falls back to java.util.logging otherwise
  * (Forge/Fabric 1.16.5).
  */
-final class TrimmyLog {
+public final class TrimmyLog {
     private static final Logger JUL = Logger.getLogger("trimmy");
     private static final Object SLF4J;
     private static final Method INFO;
@@ -40,7 +40,7 @@ final class TrimmyLog {
     private TrimmyLog() {
     }
 
-    static void info(final String pattern, final Object... args) {
+    public static void info(final String pattern, final Object... args) {
         if (SLF4J != null && INFO != null) {
             try {
                 INFO.invoke(SLF4J, pattern, args);
@@ -51,7 +51,7 @@ final class TrimmyLog {
         JUL.log(Level.INFO, format(pattern, args));
     }
 
-    static void warn(final String pattern, final Object... args) {
+    public static void warn(final String pattern, final Object... args) {
         if (SLF4J != null && WARN != null) {
             try {
                 WARN.invoke(SLF4J, pattern, args);

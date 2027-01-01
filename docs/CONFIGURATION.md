@@ -32,6 +32,34 @@ allowedDimensions = []
 # When true, dimensions Trimmy cannot classify are trimmed as well.
 # Keep this false so unknown dimensions are skipped (fail closed).
 allowUnknownDimensions = false
+
+# Backup command run before every real trim and via /trimmy backup.
+# Empty disables the hook; a failing hook aborts the trim before anything is deleted.
+backupCommand = ""
+
+# Seconds the backup command may run before it is killed (clamped to 10..3600).
+backupTimeoutSeconds = 600
+
+# Write a JSON report after every dry-run and real trim.
+exportReports = true
+
+# Scheduled automatic trims. Disabled by default; scheduled runs are dry-runs
+# unless schedule.dryRun is explicitly set to false.
+[schedule]
+enabled = false
+intervalMinutes = 1440
+warningMinutes = 5
+mode = "inhabited"
+inhabitedTimeTicks = 6000
+shape = "square"
+centerX = 0.0
+centerZ = 0.0
+radiusX = 0.0
+radiusZ = 0.0
+side = "outside"
+dryRun = true
+maxOnlinePlayers = 0
+dimensions = []
 ```
 
 ## Fields
@@ -43,9 +71,75 @@ allowUnknownDimensions = false
 | `deniedDimensions` | array of strings | `[]` | any dimension id | Dimensions that are **never** trimmed. A trim that targets one of these is refused before anything runs and nothing is deleted. |
 | `allowedDimensions` | array of strings | `[]` | any dimension id | Dimensions explicitly permitted to be trimmed, even if Trimmy cannot recognise them as ordinary world dimensions. Personal/per-player dimensions are never trimmable, even when listed here. |
 | `allowUnknownDimensions` | boolean | `false` | `true` / `false` | When `false` (the default) any dimension Trimmy cannot classify is skipped. When `true` unrecognised dimensions are trimmable — this is not recommended. |
+| `backupCommand` | string | `""` | shell command | Command run on the server host before every real trim and by `/trimmy backup`. Empty disables the hook. A configured hook that fails, times out or cannot start **aborts the trim before anything is deleted**. |
+| `backupTimeoutSeconds` | integer | `600` | `10..3600` (clamped) | Wall-clock budget for one backup hook run; a hook that exceeds it is killed and counts as a failure. |
+| `exportReports` | boolean | `true` | `true` / `false` | Write a timestamped JSON report after every dry-run and real trim. |
 
 Ticks conversion used by command suffixes: 20 ticks/second, 1200 ticks/minute,
 72,000 ticks/hour, 1,728,000 ticks/day.
+
+## `[schedule]` — automatic trims
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `enabled` | boolean | `false` | Turns scheduled runs on. |
+| `intervalMinutes` | integer | `1440` | Minutes between runs (clamped to `>= 15`). The first run happens one full interval after the schedule is armed (server start), never immediately. |
+| `warningMinutes` | integer | `5` | How long before the run a `WARN` announcement goes out (`0` disables it, clamped `0..60`). |
+| `mode` | string | `inhabited` | `inhabited` applies `inhabitedTimeTicks` as a maximum; `unclaimed` deletes every unclaimed chunk in the selection (no inhabited bound). |
+| `inhabitedTimeTicks` | integer | `6000` | Inhabited bound for `inhabited` mode. |
+| `shape` | string | `square` | `square` or `circle`. |
+| `centerX` / `centerZ` | number | `0` | Selection centre in block coordinates. |
+| `radiusX` / `radiusZ` | number | `0` | Selection radius (negative clamps to 0). |
+| `side` | string | `outside` | `outside` trims chunks outside the shape, `inside` inside it. |
+| `dryRun` | boolean | `true` | Scheduled runs scan but never delete unless set to `false`. **A real scheduled trim is refused unless `backupCommand` is set.** |
+| `maxOnlinePlayers` | integer | `0` | The run only starts when at most this many players are online. When more are, the run is postponed and re-checked every 5 minutes. |
+| `dimensions` | array of strings | `[]` | Dimension ids the run targets; empty means every dimension the policy permits. The dimension denylist and personal-dimension skipping still apply. |
+
+Behaviour notes:
+
+- A scheduled run never overlaps another Trimmy job; a busy worker holds the run.
+- Scheduled runs respect the dimension policy exactly like manual runs: denied and
+  personal dimensions are skipped and reported, and a broken config refuses
+  everything.
+- An unrecognised `mode`, `shape` or `side` disables the schedule (fail closed for the
+  automated path) without affecting manual trims.
+- Scheduled runs write the same JSON report as manual runs (`triggered_by=scheduled`).
+
+## Trim reports
+
+With `exportReports = true` (the default) every dry-run and real trim writes one JSON
+file per run:
+
+```text
+<config>/trimmy-reports/trim-<UTC yyyyMMdd-HHmmss>.json   (mod lanes)
+<plugins>/Trimmy/reports/trim-<UTC yyyyMMdd-HHmmss>.json   (Paper plugin)
+```
+
+The document contains `trimmy` (version), `timestamp`, `triggered_by`
+(`command` / `confirm` / `scheduled`), `dry_run`, `cancelled`, `backup` (outcome),
+totals (`chunks_deleted`, `estimated_bytes`, `reclaimable_bytes`, `kept_inhabited`,
+`skipped_claimed`, `unclaimed_eligible`, `skipped_regions`, `regions_scanned`,
+`whole_regions`), a `dimensions` array with those counters per dimension plus
+`mode`, `threshold_ticks`, `elapsed_seconds`, `cancelled` and the aggregated
+`warnings`, and a `skipped_dimensions` array with `id` and `reason`
+(`denied_by_config`, `personal_dimension`, `unknown_dimension`, `config_error`).
+Each run prints `TRIMMY_REPORT path=<file>`.
+
+## Backup hook
+
+`backupCommand` runs through the system shell (`/bin/sh -c` on Linux/macOS,
+`cmd.exe /c` on Windows) on the Trimmy worker thread, with the server's working
+directory. Its output is captured into the server log. The trim only starts after the
+hook exits with code 0; any other outcome aborts the run **before anything is
+deleted** and writes a report with `"cancelled": true`. `/trimmy backup` runs the hook
+manually without starting a trim.
+
+Example:
+
+```toml
+backupCommand = "tar czf /srv/backups/world-$(date +%s).tgz /srv/mc/world"
+backupTimeoutSeconds = 1200
+```
 
 ## Dimension exclusion
 

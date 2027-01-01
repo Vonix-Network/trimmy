@@ -21,7 +21,7 @@ TEMPLATES = ROOT / "scripts" / "templates"
 VSU = Path("/home/vibegonex/DEV/vonix-server-utilities")
 CONN = Path("/home/vibegonex/DEV/vonix-connections")
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 GROUP = "network.vonix.trimmy"
 MOD_ID = "trimmy"
 
@@ -166,13 +166,20 @@ def command_source(mc: str) -> str:
     template = (TEMPLATES / "TrimmyCommand.java.tmpl").read_text(encoding="utf-8")
     if mc in ("1.16.5", "1.17.1", "1.18.2"):
         comp_import = "import net.minecraft.network.chat.TextComponent;"
-        send = 'source.sendSuccess(new TextComponent("[Trimmy] " + message), true);' 
+        send = 'source.sendSuccess(new TextComponent("[Trimmy] " + message), true);'
+        broadcast_import = "import net.minecraft.Util;\nimport net.minecraft.network.chat.ChatType;\n"
+        broadcast_body = 'server.getPlayerList().broadcastMessage(new TextComponent("[Trimmy] " + message), net.minecraft.network.chat.ChatType.SYSTEM, net.minecraft.Util.NIL_UUID);'
     elif mc == "1.19.2":
         comp_import = "import net.minecraft.network.chat.Component;"
         send = 'source.sendSuccess(Component.literal("[Trimmy] " + message), true);'
+        broadcast_import = ""
+        broadcast_body = 'server.getPlayerList().broadcastSystemMessage(Component.literal("[Trimmy] " + message), false);'
     else:
         comp_import = "import net.minecraft.network.chat.Component;"
         send = 'source.sendSuccess(() -> Component.literal("[Trimmy] " + message), true);'
+        broadcast_import = ""
+        broadcast_body = 'server.getPlayerList().broadcastSystemMessage(Component.literal("[Trimmy] " + message), false);'
+    player_count = "server.getPlayerList().getPlayerCount()"
     if mc == "26.1.2":
         dim_expr = "level.dimension().identifier().toString()"
         requires = ("source -> {\n"
@@ -187,7 +194,10 @@ def command_source(mc: str) -> str:
         requires = "source -> source.hasPermission(4)"
     out = (template
             .replace("{COMPONENT_IMPORT}", comp_import)
+            .replace("{BROADCAST_IMPORT}", broadcast_import)
             .replace("{SEND}", send)
+            .replace("{BROADCAST_BODY}", broadcast_body)
+            .replace("{PLAYER_COUNT}", player_count)
             .replace("{DIMENSION_ID_EXPR}", dim_expr)
             .replace("{REQUIRES}", requires))
     if mc == "26.1.2":
@@ -450,12 +460,16 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import network.vonix.trimmy.TrimmyCore;
 import network.vonix.trimmy.command.TrimmyCommand;
+import network.vonix.trimmy.platform.TrimmyTicker;
 {extra_import}
 public final class TrimmyFabric implements ModInitializer {{
     @Override
     public void onInitialize() {{
         TrimmyCore.configure(FabricLoader.getInstance().getConfigDir(), new {handler}());
-        ServerLifecycleEvents.SERVER_STARTING.register(server -> TrimmyCore.onServerStarting());
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {{
+            TrimmyCore.onServerStarting();
+            TrimmyTicker.start(server);
+        }});
 {cb_reg}
     }}
 }}
@@ -678,6 +692,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLPaths;
 import network.vonix.trimmy.TrimmyCore;
 import network.vonix.trimmy.command.TrimmyCommand;
+import network.vonix.trimmy.platform.TrimmyTicker;
 {extra_import}
 @Mod(TrimmyCore.MOD_ID)
 public final class TrimmyForge {
@@ -694,6 +709,7 @@ public final class TrimmyForge {
     @SubscribeEvent
     public void onServerStarting(final {event_type} event) {
         TrimmyCore.onServerStarting();
+        TrimmyTicker.start(event.getServer());
     }
 }
 '''.replace('{extra_import}', extra_import).replace('{handler}', handler).replace('{event_import}', event_import).replace('{event_type}', event_type)
@@ -708,6 +724,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import network.vonix.trimmy.TrimmyCore;
 import network.vonix.trimmy.command.TrimmyCommand;
+import network.vonix.trimmy.platform.TrimmyTicker;
 
 @Mod(TrimmyCore.MOD_ID)
 public final class TrimmyNeoForge {
@@ -724,6 +741,7 @@ public final class TrimmyNeoForge {
     @SubscribeEvent
     public void onServerStarting(final ServerStartingEvent event) {
         TrimmyCore.onServerStarting();
+        TrimmyTicker.start(event.getServer());
     }
 }
 '''
@@ -1085,6 +1103,7 @@ import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import network.vonix.trimmy.TrimmyCore;
 import network.vonix.trimmy.command.TrimmyCommand;
 import network.vonix.trimmy.platform.NeoForgeRegionCacheHandler;
+import network.vonix.trimmy.platform.TrimmyTicker;
 
 @Mod(TrimmyCore.MOD_ID)
 public final class TrimmyNeoForge {
@@ -1101,6 +1120,7 @@ public final class TrimmyNeoForge {
     @SubscribeEvent
     public void onServerStarting(final ServerStartingEvent event) {
         TrimmyCore.onServerStarting(event.getServer().getServerDirectory().resolve("config"));
+        TrimmyTicker.start(event.getServer());
     }
 }
 '''

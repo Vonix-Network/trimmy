@@ -8,6 +8,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLPaths;
 import network.vonix.trimmy.TrimmyCore;
 import network.vonix.trimmy.command.TrimmyCommand;
+import network.vonix.trimmy.platform.TrimmyTicker;
 import network.vonix.trimmy.platform.NoopRegionCacheHandler;
 
 @Mod(TrimmyCore.MOD_ID)
@@ -25,5 +26,6 @@ public final class TrimmyForge {
     @SubscribeEvent
     public void onServerStarting(final FMLServerStartingEvent event) {
         TrimmyCore.onServerStarting();
+        TrimmyTicker.start(event.getServer());
     }
 }

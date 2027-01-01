@@ -8,7 +8,7 @@ website: https://github.com/Vonix-Network/trimmy
 commands:
   trimmy:
     description: Trim old uninhabited chunks (status, trim, confirm, cancel, reload)
-    usage: /trimmy status | trim <world|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run] | confirm | cancel | reload
+    usage: /trimmy status | trim <world|all> <shape> <cx> <cz> <rx> <rz> [outside|inside] [unclaimed] [ticks|inhabited=N] [dry-run] | confirm | cancel | backup | reload
     permission: trimmy.admin
 permissions:
   trimmy.admin:

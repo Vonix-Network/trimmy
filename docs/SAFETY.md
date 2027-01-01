@@ -9,7 +9,8 @@ caveats that come from Minecraft itself.
 1. **Take a full world backup before any real trim.** Trimmy has no undo. Back up
    the entire world folder (`region/`, `entities/`, `poi/`, `data/`, `level.dat`,
    and any dimension folders such as `DIM-1/`, `DIM1/`, `dimensions/`) while the
-   server is stopped or after a clean save.
+   server is stopped or after a clean save. Or configure `backupCommand` so Trimmy
+   runs the backup hook before every real trim and aborts if it fails.
 2. **Run a dry-run first and get the numbers approved.** `dry-run` writes nothing.
    Review `TRIMMY_SCAN` / `TRIMMY_SCAN_TOTAL` and `TRIMMY_CLAIMS`.
 3. **Use `save-all flush` then `save-off` before scanning/trimming.**
@@ -103,11 +104,44 @@ trimmy confirm
 | Unreadable region | Skipped fail-safe (`skipped_regions`), file untouched; scanning of a region aborts before any write to that region |
 | Qualifying check | Only chunks matching shape/side, unclaimed, and matching `InhabitedTime` filter are deleted. In unclaimed mode without an explicit bound there is no `InhabitedTime` filter at all, so every unclaimed chunk in the selection qualifies |
 | Unclaimed mode | Opt-in `unclaimed` token. A real unclaimed trim without an inhabited bound prints a warning that long-inhabited unclaimed builds are included, before the confirm prompt |
+| Backup hook | With `backupCommand` set, a real trim runs it first; a failed, missing or timed-out hook aborts the trim before anything is deleted. The hook's output is in the server log |
+| Cancel | `/trimmy cancel` stops a running job between regions; the current region finishes atomically and later regions are untouched |
+| Scheduled trims | Off by default. First run one full interval after start; `dryRun = true` by default; real scheduled runs require `backupCommand`; `maxOnlinePlayers` guard postpones the run in 5-minute steps; a broken config or invalid schedule value disables the schedule |
+| Reports | Every run writes a JSON report (`TRIMMY_REPORT path=...`) with per-dimension counts and skipped-dimension reasons |
 | Confirmation | Real trim requires a second explicit command within timeout |
 | Single job | Only one trim/status at a time; concurrent commands rejected |
 | Stale region headers | Cached region-file handles evicted on server thread after real trim |
 | External chunks | `.mcc` files deleted only for deleted chunks/regions |
 | POI/entities | Entries cleaned only for deleted chunks; whole-region matching POI/entity files removed only with whole region |
+
+## Scheduled automatic trims
+
+Scheduled runs are the riskiest mode because nobody is watching. Treat them as
+production automation and configure them deliberately:
+
+1. **Keep `dryRun = true` until you have reviewed at least one scheduled report.**
+   The default is a dry-run for a reason; flipping it deletes chunks with no prompt.
+2. **Configure `backupCommand` before any real scheduled trim.** Trimmy refuses to
+   start a scheduled real trim without a hook. Verify the hook with `/trimmy backup`
+   first and check the backup file exists.
+3. **Keep `maxOnlinePlayers = 0`** unless you have a good reason. The guard postpones
+   the run while players are online, so trims happen when the server is quiet.
+4. **Use a narrow selection.** The default `radiusX`/`radiusZ` of 0 with
+   `side = "outside"` trims everything outside one chunk — that is a very aggressive
+   default for an automatic run. Set a radius that matches your trimming policy.
+5. **Watch the first scheduled warning.** The warning is broadcast in chat and the
+   server log `warningMinutes` ahead of the run; a live admin can disable the schedule
+   (`/trimmy reload` after editing `enabled = false`) during the window.
+6. Scheduled runs still respect the dimension policy: denied dimensions and personal
+   dimensions are skipped, and a broken config refuses everything.
+
+## Cancelling a running trim
+
+`/trimmy cancel` clears a pending confirmation and requests a safe stop of a running
+job. The job finishes the region it is currently writing (each region is applied
+atomically: a whole-region delete or a header zero-out), then stops; regions not yet
+started are untouched. Chunks deleted before the cancel stay deleted — cancel is not
+an undo. The result and the JSON report are marked `cancelled`.
 
 ## Caveats you must understand
 
