@@ -160,6 +160,46 @@ Additional performance tests asserted in the suite:
 - `TrimScheduleTest` — 9 scenarios covering arming, warning window, guard retry,
   busy-worker hold and disable/re-enable behaviour.
 
+## Published-jar proof (v1.6.0)
+
+Run against the **published** `trimmy-1.18.2-forge-1.6.0.jar` from the v1.6.0 GitHub
+release (classes extracted from the jar, not the working tree):
+
+```text
+OK schedule enabled
+OK interval 60
+OK warning 5
+OK dryRun true
+OK backup command set
+OK backup timeout 900
+OK one schedule dimension
+OK arm
+OK 54m none
+OK 57m warn
+OK 58m none
+OK 60m start
+OK guard skip
+OK guard retry at 125m
+OK quiet start
+OK report version
+OK report trigger
+OK report totals
+OK report kept
+OK report claimed
+OK report skipped reason
+OK report personal reason
+OK report warning
+report file: trim-20260101-000000.json
+ALL 1.6.0 PROOFS PASSED
+```
+
+The published mod jar's `TrimmyCommand` class contains the `TRIMMY_REPORT path=`,
+`TRIMMY_WARNINGS`, `TRIMMY_WARNING`, `Scheduled trim starting/postponed/skipped`,
+`Backup hook` and `Pending trim cancelled. The running trim will stop...` markers, and
+its `platform/` package ships `TrimmyTicker`. The published Paper jar contains the
+same scheduler/report/backup strings (9 matches). All 14 release assets verified with
+`sha256sum -c SHA256SUMS`.
+
 ## Dimension exclusion proof (1.5.0)
 
 The zero-deletion guarantee is asserted by `DimensionGateProofTest` in every lane.

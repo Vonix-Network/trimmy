@@ -21,7 +21,7 @@ Tests use JUnit 4.13.2 (`junit:junit`). License: MIT.
 ## Canonical source and lane generator
 
 - **`shared/`** is the canonical source of truth for the loader-neutral core and
-  the 83-test suite.
+  the 113-test suite.
 - **`scripts/generate-lanes.py`** regenerates all five lane directories from
   `shared/` plus templates in `scripts/templates/` and build/metadata templates:
   - common sources + tests copied into each lane
