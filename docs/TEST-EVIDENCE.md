@@ -112,6 +112,41 @@ The fixture is verified to hold two real chunks *before* the gate runs
 (`regionReaderConfirmsChunksExistBeforeTheGateRuns`), so "unchanged" cannot be
 satisfied by an empty or malformed file.
 
+### Published-jar proof (v1.5.0)
+
+Run against the **published** `trimmy-1.18.2-forge-1.5.0.jar` from the v1.5.0
+GitHub release (classes extracted from the jar, not the working tree):
+
+```text
+OK denied: the_end -> denied_by_config
+OK denied: the_end (no namespace) -> denied_by_config
+OK denied: the-end (dash) -> denied_by_config
+OK denied: overworld still ok -> allowed
+OK personal: compactmachines -> personal_dimension
+OK personal: pocket -> personal_dimension
+OK personal: per-player -> personal_dimension
+OK personal beats allowed -> personal_dimension
+OK unknown: custom -> unknown_dimension
+OK unknown allowed -> allowed
+OK unknown with allowUnknownDimensions -> allowed
+OK broken config: overworld -> config_error
+OK broken config: the_end -> config_error
+accept overworld=true
+accept the_end=false
+accept compactmachines=false
+selection allowed=1 skipped=2 empty=false
+summary=2 skipped (denied_by_config, personal_dimension)
+  skipped minecraft:the_end reason=denied_by_config decision=DENIED_BY_CONFIG
+  skipped compactmachines:player_machine reason=personal_dimension decision=PERSONAL_DIMENSION
+ALL DIMENSION PROOFS PASSED
+```
+
+The published jar's `TrimmyCommand` class contains the `TRIMMY_SKIPPED_DIMENSION`,
+`TRIMMY_SKIPPED_DIMENSIONS`, `trimmable=`, `skipped=` and `reason=` output
+markers, and its `TrimmyConfig` class references `trimmy.toml`, `trimmy.json`
+(migration source), `deniedDimensions`, `allowedDimensions` and
+`allowUnknownDimensions`.
+
 ## Earlier releases
 
 ### Unclaimed mode dry-run proof (1.4.0)
